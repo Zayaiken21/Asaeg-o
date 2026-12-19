@@ -15,9 +15,9 @@
   <meta name="twitter:card" content="summary">
   <meta name="theme-color" content="#0b1f3a">
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-  <link rel="preconnect" href="https://www.paypal.com">
-  <link rel="preconnect" href="https://checkout.stripe.com">
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="dns-prefetch" href="https://www.paypal.com">
+  <link rel="dns-prefetch" href="https://checkout.stripe.com">
   <style>
     :root {
       --navy: #0b1f3a;
@@ -152,6 +152,8 @@
     .buy:disabled { background: #cbd5e1; color: #334155; box-shadow: none; cursor: not-allowed; transform: none; filter: none; }
     .view { font-size: .86rem; text-align: center; font-weight: 700; }
     .empty { grid-column: 1 / -1; text-align: center; padding: 2.5rem 1rem; background: #fff; border: 1px dashed #b8cbe6; border-radius: var(--radius); color: var(--ink-soft); font-weight: 600; }
+    .more-wrap { display: flex; justify-content: center; margin-top: 1.5rem; }
+    .more { min-width: 200px; padding: .7rem 1.2rem; }
     .reveal { opacity: 0; transform: translateY(12px); transition: opacity .5s ease, transform .5s ease; }
     .reveal.in { opacity: 1; transform: none; }
 
@@ -320,6 +322,9 @@
       </div>
       <p class="count" id="count" aria-live="polite">Loading items...</p>
       <ul class="grid" id="grid"><li class="empty">Loading items...</li></ul>
+      <div class="more-wrap">
+        <button class="chip-btn more" type="button" id="more" hidden>Show more items</button>
+      </div>
     </main>
 
     <section id="how" aria-labelledby="how-title" style="margin-top:3rem">
@@ -486,7 +491,7 @@
       media.className = 'media';
       if (item.image) {
         const img = document.createElement('img');
-        img.src = item.image; img.alt = item.title; img.loading = 'lazy'; img.width = 400; img.height = 300;
+        img.src = item.image; img.alt = item.title; img.loading = 'lazy'; img.decoding = 'async'; img.width = 400; img.height = 300;
         media.appendChild(img);
       } else {
         media.textContent = (item.title || '?').charAt(0).toUpperCase();
@@ -548,25 +553,59 @@
       revealObserver.observe(el);
     }
 
+    // Items are drawn in small batches so the page stays light, even with a large catalog.
+    const PAGE_SIZE = 24;
+    let current = [];
+    let shown = 0;
+
+    function updateCount() {
+      const total = current.length;
+      $('count').textContent = total === 0
+        ? 'No items to show'
+        : 'Showing ' + shown + ' of ' + total + (total === 1 ? ' item' : ' items');
+      $('more').hidden = shown >= total;
+    }
+
+    function appendBatch() {
+      const grid = $('grid');
+      const end = Math.min(shown + PAGE_SIZE, current.length);
+      for (let i = shown; i < end; i++) {
+        const li = buildCard(current[i]);
+        li.classList.add('reveal');
+        li.style.transitionDelay = Math.min((i - shown) * 40, 320) + 'ms';
+        grid.appendChild(li);
+        revealSoon(li);
+      }
+      shown = end;
+      updateCount();
+    }
+
     function render() {
-      const items = visibleProducts();
+      current = visibleProducts();
+      shown = 0;
       const grid = $('grid');
       grid.replaceChildren();
-      if (!items.length) {
+      if (!current.length) {
         const empty = document.createElement('li');
         empty.className = 'empty';
         empty.textContent = 'No items match these filters.';
         grid.appendChild(empty);
-      } else {
-        items.forEach((item, i) => {
-          const li = buildCard(item);
-          li.classList.add('reveal');
-          li.style.transitionDelay = Math.min(i * 40, 320) + 'ms';
-          grid.appendChild(li);
-          revealSoon(li);
-        });
+        updateCount();
+        return;
       }
-      $('count').textContent = items.length + (items.length === 1 ? ' item' : ' items');
+      appendBatch();
+    }
+
+    function setupLoadMore() {
+      const more = $('more');
+      more.addEventListener('click', appendBatch);
+      if (!('IntersectionObserver' in window)) return;
+      const sentinel = document.createElement('div');
+      sentinel.setAttribute('aria-hidden', 'true');
+      more.after(sentinel);
+      new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting) && shown < current.length) appendBatch();
+      }, { rootMargin: '400px 0px' }).observe(sentinel);
     }
 
     function featuredItems() {
@@ -682,7 +721,12 @@
     });
     $('cancel').addEventListener('click', () => $('checkout').close());
     $('closeBtn').addEventListener('click', () => $('checkout').close());
-    ['q', 'sort'].forEach((id) => $(id).addEventListener('input', render));
+    let searchTimer = null;
+    $('q').addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(render, 150);
+    });
+    $('sort').addEventListener('input', render);
 
     function renderFaq() {
       const s = state.store;
@@ -756,8 +800,21 @@
       document.head.appendChild(el);
     }
 
+    // The Supabase library is only downloaded when it is actually configured.
+    function loadScript(src) {
+      return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.async = true;
+        s.onload = resolve;
+        s.onerror = reject;
+        document.head.appendChild(s);
+      });
+    }
+
     async function loadFromSupabase() {
-      if (!window.supabase || SUPABASE_URL.includes('YOUR-PROJECT')) return null;
+      if (SUPABASE_URL.includes('YOUR-PROJECT')) return null;
+      if (!window.supabase) await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2');
       const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
       const { data, error } = await client
         .from('products')
@@ -786,6 +843,7 @@
         renderFaq();
         renderRail();
         setupRailArrows();
+        setupLoadMore();
         injectJsonLd();
         render();
       } catch (err) {
