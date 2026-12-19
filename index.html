@@ -3,7 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Asaeg-o Dashboard</title>
+  <title>Asaeg-o Store | Used and New Items from eBay and Facebook Marketplace</title>
+  <meta name="description" content="Shop items from Asaeg-o: quality used and new products from our eBay and Facebook Marketplace listings. Pay securely with Stripe or PayPal.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://zayaiken21.github.io/asaeg-o/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Asaeg-o Store">
+  <meta property="og:description" content="Quality used and new items from our eBay and Facebook Marketplace listings.">
+  <meta property="og:url" content="https://zayaiken21.github.io/asaeg-o/">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Asaeg-o Store">
+  <meta name="twitter:description" content="Quality used and new items from our eBay and Facebook Marketplace listings.">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --blue-950: #061229;
@@ -12,428 +23,430 @@
       --blue-500: #3b82f6;
       --blue-300: #93c5fd;
       --cyan-300: #67e8f9;
-      --text: #ffffff;
       --muted: #dbeafe;
       --good: #6ee7b7;
       --warn: #fde68a;
       --bad: #fca5a5;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-
     body {
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      color: var(--text);
+      color: #ffffff;
       min-height: 100vh;
-      padding: 0 1.25rem 2rem;
+      background: var(--blue-950);
       position: relative;
       overflow-x: hidden;
-      background: var(--blue-950);
     }
-
-    /* Flowing gradient base */
     body::before {
       content: "";
-      position: fixed;
-      inset: -50%;
-      z-index: -2;
+      position: fixed; inset: -50%; z-index: -2;
       background: linear-gradient(120deg, var(--blue-950), var(--blue-900), var(--blue-700), var(--blue-500), var(--cyan-300), var(--blue-700), var(--blue-950));
       background-size: 300% 300%;
       animation: flow 18s ease-in-out infinite;
     }
-    /* Resin blobs */
     body::after {
       content: "";
-      position: fixed;
-      inset: 0;
-      z-index: -1;
-      pointer-events: none;
+      position: fixed; inset: 0; z-index: -1; pointer-events: none;
       background:
-        radial-gradient(40% 35% at 20% 25%, rgba(96, 165, 250, 0.45), transparent 70%),
-        radial-gradient(35% 30% at 80% 20%, rgba(103, 232, 249, 0.35), transparent 70%),
-        radial-gradient(45% 40% at 70% 85%, rgba(59, 130, 246, 0.40), transparent 70%),
-        radial-gradient(30% 28% at 10% 90%, rgba(147, 197, 253, 0.30), transparent 70%);
+        radial-gradient(40% 35% at 20% 25%, rgba(96,165,250,.45), transparent 70%),
+        radial-gradient(35% 30% at 80% 20%, rgba(103,232,249,.35), transparent 70%),
+        radial-gradient(45% 40% at 70% 85%, rgba(59,130,246,.40), transparent 70%);
       filter: blur(40px);
       animation: drift 22s ease-in-out infinite alternate;
     }
-
-    @keyframes flow {
-      0%   { background-position: 0% 50%; }
-      50%  { background-position: 100% 50%; }
-      100% { background-position: 0% 50%; }
-    }
-    @keyframes drift {
-      0%   { transform: translate3d(-3%, -2%, 0) scale(1); }
-      50%  { transform: translate3d(3%, 2%, 0) scale(1.08); }
-      100% { transform: translate3d(-2%, 3%, 0) scale(0.97); }
-    }
-    @keyframes glowPulse {
-      0%, 100% { opacity: 0.8; }
-      50%      { opacity: 1; }
-    }
+    @keyframes flow { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
+    @keyframes drift { 0%{transform:translate3d(-3%,-2%,0)} 100%{transform:translate3d(3%,3%,0) scale(1.06)} }
     @keyframes spin { to { transform: rotate(360deg); } }
-    @keyframes sheen {
-      0%   { transform: translateX(-120%) skewX(-18deg); }
-      60%, 100% { transform: translateX(260%) skewX(-18deg); }
-    }
-    @keyframes grow {
-      from { width: 0; }
-    }
+    @keyframes sheen { 0%{transform:translateX(-120%) skewX(-18deg)} 60%,100%{transform:translateX(260%) skewX(-18deg)} }
 
-    /* ---------- Hero with angled gradient cut ---------- */
+    /* Hero */
     .hero {
-      position: relative;
-      margin: 0 -1.25rem 2.25rem;
-      padding: 3.2rem 1.75rem 4.2rem;
-      clip-path: polygon(0 0, 100% 0, 100% 80%, 0 100%);
-      background: linear-gradient(115deg, rgba(6, 18, 41, 0.92), rgba(29, 79, 145, 0.85) 50%, rgba(59, 130, 246, 0.75));
-      box-shadow: 0 20px 60px rgba(2, 8, 23, 0.5);
+      margin: 0 0 2rem;
+      padding: 3rem 1.25rem 4rem;
+      clip-path: polygon(0 0, 100% 0, 100% 82%, 0 100%);
+      background: linear-gradient(115deg, rgba(6,18,41,.92), rgba(29,79,145,.85) 50%, rgba(59,130,246,.75));
+      box-shadow: 0 20px 60px rgba(2,8,23,.5);
     }
-    .hero::before {
-      /* thin glowing cut line */
-      content: "";
-      position: absolute;
-      left: 0; right: 0; bottom: 0;
-      height: 3px;
-      background: linear-gradient(90deg, transparent, var(--cyan-300), var(--blue-300), transparent);
-      transform: translateY(0);
-    }
-    .hero .inner {
-      max-width: 1100px;
-      margin: 0 auto;
-    }
-    .hero h1 {
-      font-size: clamp(2.2rem, 5vw, 3.2rem);
-      font-weight: 900;
-      letter-spacing: -0.01em;
-      color: #ffffff;
-      text-shadow: 0 2px 4px rgba(2, 8, 23, 0.6), 0 0 26px rgba(103, 232, 249, 0.55);
-    }
-    .hero .tagline {
-      margin-top: 0.5rem;
-      font-size: 1.1rem;
-      font-weight: 600;
-      color: #f0f9ff;
-      text-shadow: 0 1px 3px rgba(2, 8, 23, 0.7);
-    }
-    .hero .meta {
-      margin-top: 1.25rem;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.6rem;
-    }
-    .chip {
-      display: inline-block;
-      padding: 0.35rem 0.8rem;
-      border-radius: 999px;
-      font-size: 0.85rem;
-      font-weight: 700;
-      color: #ffffff;
-      background: linear-gradient(90deg, rgba(103, 232, 249, 0.35), rgba(59, 130, 246, 0.45));
-      border: 1px solid rgba(255, 255, 255, 0.35);
-      text-shadow: 0 1px 2px rgba(2, 8, 23, 0.6);
-    }
-    .chip.good { background: linear-gradient(90deg, rgba(110, 231, 183, 0.35), rgba(16, 185, 129, 0.45)); }
-    .chip.warn { background: linear-gradient(90deg, rgba(253, 230, 138, 0.35), rgba(245, 158, 11, 0.45)); }
-    .chip.bad  { background: linear-gradient(90deg, rgba(252, 165, 165, 0.35), rgba(239, 68, 68, 0.45)); }
+    .wrap { max-width: 1160px; margin: 0 auto; padding: 0 1.25rem; }
+    .hero h1 { font-size: clamp(2rem, 5vw, 3rem); font-weight: 900; text-shadow: 0 2px 4px rgba(2,8,23,.6), 0 0 26px rgba(103,232,249,.55); }
+    .hero p { margin-top: .6rem; font-size: 1.1rem; font-weight: 600; color: #f0f9ff; text-shadow: 0 1px 3px rgba(2,8,23,.7); max-width: 640px; }
 
-    .wrap { max-width: 1100px; margin: 0 auto; }
-
-    .grid {
-      display: grid;
-      gap: 1.4rem;
-      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    /* Toolbar */
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: .75rem; align-items: center;
+      margin-bottom: 1.5rem;
     }
+    .toolbar input, .toolbar select {
+      font: inherit; font-weight: 600; color: #ffffff;
+      padding: .6rem .9rem; border-radius: 12px;
+      background: rgba(8,24,48,.75);
+      border: 1px solid rgba(147,197,253,.5);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.15);
+    }
+    .toolbar input { flex: 1 1 220px; }
+    .toolbar input::placeholder { color: #bfdbfe; opacity: 1; }
+    .toolbar select option { color: #0b1f3a; }
+    .count { color: var(--muted); font-weight: 700; margin-left: auto; text-shadow: 0 1px 2px rgba(2,8,23,.7); }
 
-    /* ---------- Resin cards ---------- */
+    /* Product grid */
+    .grid { display: grid; gap: 1.3rem; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
     .card {
-      position: relative;
-      isolation: isolate;
-      padding: 1.5rem;
-      border-radius: 18px;
+      position: relative; isolation: isolate; display: flex; flex-direction: column;
+      padding: 1.2rem; border-radius: 18px; overflow: hidden;
       background:
-        linear-gradient(160deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.04) 45%, rgba(147, 197, 253, 0.10)),
-        rgba(11, 31, 58, 0.45);
+        linear-gradient(160deg, rgba(255,255,255,.22), rgba(255,255,255,.04) 45%, rgba(147,197,253,.10)),
+        rgba(11,31,58,.45);
       backdrop-filter: blur(14px) saturate(1.3);
       -webkit-backdrop-filter: blur(14px) saturate(1.3);
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.35),
-        inset 0 -12px 24px rgba(59, 130, 246, 0.15),
-        0 12px 40px rgba(2, 8, 23, 0.45),
-        0 0 28px rgba(59, 130, 246, 0.25);
-      overflow: hidden;
-      transition: transform 0.35s ease, box-shadow 0.35s ease;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 12px 40px rgba(2,8,23,.45), 0 0 28px rgba(59,130,246,.25);
+      transition: transform .35s ease, box-shadow .35s ease;
     }
-    .card:hover {
-      transform: translateY(-4px) scale(1.01);
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.45),
-        inset 0 -12px 24px rgba(59, 130, 246, 0.2),
-        0 18px 50px rgba(2, 8, 23, 0.5),
-        0 0 44px rgba(103, 232, 249, 0.40);
-    }
+    .card:hover { transform: translateY(-4px); box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 18px 50px rgba(2,8,23,.5), 0 0 44px rgba(103,232,249,.40); }
     .card::before {
-      content: "";
-      position: absolute;
-      inset: -2px;
-      z-index: -2;
-      border-radius: inherit;
+      content: ""; position: absolute; inset: -2px; z-index: -2; border-radius: inherit;
       background: conic-gradient(from 0deg, transparent 0 40%, var(--cyan-300), var(--blue-500), transparent 75%);
-      animation: spin 6s linear infinite;
-      opacity: 0.85;
-      filter: blur(6px);
+      animation: spin 6s linear infinite; opacity: .6; filter: blur(6px);
     }
     .card::after {
-      content: "";
-      position: absolute;
-      inset: 1px;
-      z-index: -1;
-      border-radius: 17px;
-      background:
-        linear-gradient(160deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.03) 50%, rgba(147, 197, 253, 0.08)),
-        rgba(8, 24, 48, 0.88);
+      content: ""; position: absolute; inset: 1px; z-index: -1; border-radius: 17px;
+      background: linear-gradient(160deg, rgba(255,255,255,.18), rgba(255,255,255,.03) 50%, rgba(147,197,253,.08)), rgba(8,24,48,.9);
     }
     .sheen {
-      position: absolute;
-      top: 0; bottom: 0; left: 0;
-      width: 45%;
-      z-index: 0;
-      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
+      position: absolute; top: 0; bottom: 0; left: 0; width: 45%; z-index: 0; pointer-events: none;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,.22), transparent);
       animation: sheen 7s ease-in-out infinite;
-      pointer-events: none;
     }
-    /* Angled gradient cut in each card corner */
     .cut {
-      position: absolute;
-      top: 0; right: 0;
-      width: 90px; height: 34px;
-      z-index: 0;
+      position: absolute; top: 0; right: 0; width: 80px; height: 30px; z-index: 0;
       background: linear-gradient(90deg, var(--blue-500), var(--cyan-300));
-      clip-path: polygon(30% 0, 100% 0, 100% 100%, 0 100%);
-      opacity: 0.9;
+      clip-path: polygon(30% 0, 100% 0, 100% 100%, 0 100%); opacity: .9;
     }
     .card > *:not(.sheen):not(.cut) { position: relative; z-index: 1; }
+    .thumb {
+      width: 100%; aspect-ratio: 4 / 3; border-radius: 12px; object-fit: cover; margin-bottom: .9rem;
+      background: linear-gradient(135deg, var(--blue-700), var(--cyan-300));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 2.4rem; font-weight: 900; color: rgba(255,255,255,.85);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.25);
+    }
+    .title { font-size: 1.1rem; font-weight: 800; line-height: 1.3; text-shadow: 0 1px 3px rgba(2,8,23,.7); }
+    .price { font-size: 1.7rem; font-weight: 900; margin: .4rem 0; text-shadow: 0 2px 4px rgba(2,8,23,.7), 0 0 16px rgba(96,165,250,.6); }
+    .desc { color: #e0f2fe; font-size: .92rem; line-height: 1.45; margin-bottom: .8rem; }
+    .chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .9rem; }
+    .chip {
+      display: inline-block; padding: .3rem .7rem; border-radius: 999px; font-size: .78rem; font-weight: 700;
+      background: linear-gradient(90deg, rgba(103,232,249,.35), rgba(59,130,246,.45));
+      border: 1px solid rgba(255,255,255,.35); text-shadow: 0 1px 2px rgba(2,8,23,.6);
+    }
+    .chip.good { background: linear-gradient(90deg, rgba(110,231,183,.35), rgba(16,185,129,.45)); }
+    .chip.warn { background: linear-gradient(90deg, rgba(253,230,138,.35), rgba(245,158,11,.45)); }
+    .chip.bad  { background: linear-gradient(90deg, rgba(252,165,165,.35), rgba(239,68,68,.45)); }
+    .btn {
+      margin-top: auto; font: inherit; font-weight: 800; font-size: 1rem; color: #ffffff; cursor: pointer;
+      padding: .75rem 1rem; border-radius: 12px; border: 1px solid rgba(255,255,255,.4);
+      background: linear-gradient(90deg, var(--blue-700), var(--blue-500), var(--cyan-300));
+      background-size: 200% 100%;
+      box-shadow: 0 6px 20px rgba(59,130,246,.45), inset 0 1px 0 rgba(255,255,255,.4);
+      text-shadow: 0 1px 2px rgba(2,8,23,.6);
+      transition: background-position .4s ease, transform .2s ease;
+    }
+    .btn:hover { background-position: 100% 0; transform: translateY(-1px); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+    .empty { grid-column: 1 / -1; text-align: center; padding: 2rem; font-weight: 700; color: var(--muted); }
 
-    .card .label {
-      color: var(--muted);
-      font-size: 0.8rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      text-shadow: 0 1px 2px rgba(2, 8, 23, 0.7);
+    /* Modal */
+    dialog {
+      width: min(460px, calc(100% - 2rem)); border: none; border-radius: 18px; padding: 0; color: #ffffff;
+      background: linear-gradient(160deg, rgba(29,79,145,.97), rgba(6,18,41,.98));
+      box-shadow: 0 30px 80px rgba(0,0,0,.6), 0 0 40px rgba(103,232,249,.35);
     }
-    .card .value {
-      font-size: 2.2rem;
-      font-weight: 900;
-      margin-top: 0.45rem;
-      color: #ffffff;
-      text-shadow: 0 2px 4px rgba(2, 8, 23, 0.7), 0 0 18px rgba(96, 165, 250, 0.7);
-      animation: glowPulse 4s ease-in-out infinite;
+    dialog::backdrop { background: rgba(2,8,23,.7); backdrop-filter: blur(4px); }
+    .modal { padding: 1.5rem; }
+    .modal h2 { font-size: 1.4rem; font-weight: 900; text-shadow: 0 2px 4px rgba(2,8,23,.6); }
+    .modal .sum { margin: .6rem 0 1rem; font-weight: 700; color: #e0f2fe; }
+    .opts { display: grid; gap: .6rem; margin: 1rem 0; }
+    .opt {
+      display: flex; align-items: center; gap: .7rem; padding: .8rem 1rem; border-radius: 12px; cursor: pointer;
+      background: rgba(8,24,48,.6); border: 1px solid rgba(147,197,253,.4); font-weight: 700;
     }
-    .card .note {
-      color: #e0f2fe;
-      font-size: 0.95rem;
-      font-weight: 500;
-      margin-top: 0.35rem;
-      text-shadow: 0 1px 2px rgba(2, 8, 23, 0.7);
+    .opt:has(input:checked) { border-color: var(--cyan-300); box-shadow: 0 0 18px rgba(103,232,249,.45); }
+    .opt input { accent-color: var(--cyan-300); width: 18px; height: 18px; }
+    .opt.off { opacity: .45; cursor: not-allowed; }
+    .row { display: flex; gap: .6rem; justify-content: flex-end; margin-top: 1rem; }
+    .ghost {
+      font: inherit; font-weight: 700; color: #ffffff; cursor: pointer; padding: .65rem 1rem; border-radius: 12px;
+      background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.35);
     }
+    .note { font-size: .82rem; color: #bfdbfe; margin-top: .8rem; line-height: 1.4; }
 
-    /* Progress bars */
-    .bar {
-      margin-top: 0.9rem;
-      height: 10px;
-      border-radius: 999px;
-      background: rgba(2, 8, 23, 0.5);
-      overflow: hidden;
-      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.4);
+    /* Info band and footer */
+    .info {
+      margin: 2.5rem 0 1rem; padding: 1.2rem 1.4rem; border-radius: 16px;
+      background: rgba(11,31,58,.5); border: 1px solid rgba(147,197,253,.3);
+      font-weight: 600; color: #e0f2fe; line-height: 1.55;
     }
-    .bar > span {
-      display: block;
-      height: 100%;
-      border-radius: inherit;
-      background: linear-gradient(90deg, var(--blue-500), var(--cyan-300));
-      box-shadow: 0 0 12px rgba(103, 232, 249, 0.7);
-      animation: grow 1.6s ease-out;
-    }
-
-    /* Section titles with angled cut */
-    .section-title {
-      margin: 2.6rem 0 1rem;
-      display: inline-block;
-      font-size: 1.25rem;
-      font-weight: 800;
-      padding: 0.45rem 1.4rem 0.45rem 0.9rem;
-      color: #ffffff;
-      background: linear-gradient(90deg, var(--blue-700), var(--blue-500));
-      clip-path: polygon(0 0, 100% 0, 92% 100%, 0 100%);
-      text-shadow: 0 1px 3px rgba(2, 8, 23, 0.6);
-    }
-
-    .wide { grid-column: span 2; }
-    @media (max-width: 720px) { .wide { grid-column: span 1; } }
-
-    /* Lists and tables */
-    ul.tasks { list-style: none; margin-top: 0.8rem; }
-    ul.tasks li {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 0.75rem;
-      padding: 0.65rem 0;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.18);
-      font-weight: 600;
-      color: #ffffff;
-      text-shadow: 0 1px 2px rgba(2, 8, 23, 0.6);
-    }
-    ul.tasks li:last-child { border-bottom: none; }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-top: 0.8rem;
-      font-size: 0.95rem;
-    }
-    th, td {
-      text-align: left;
-      padding: 0.6rem 0.5rem;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.18);
-      color: #ffffff;
-      font-weight: 500;
-    }
-    th {
-      color: var(--cyan-300);
-      font-size: 0.78rem;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      font-weight: 800;
-    }
-
-    /* Sparkline */
-    .spark { margin-top: 0.8rem; width: 100%; height: 70px; }
-
     footer {
-      margin-top: 3rem;
-      padding-top: 1.25rem;
+      margin-top: 2.5rem; padding: 1.2rem 0 2rem; text-align: center; font-weight: 600; color: #e0f2fe;
       border-top: 2px solid transparent;
       border-image: linear-gradient(90deg, transparent, var(--cyan-300), transparent) 1;
-      color: #e0f2fe;
-      font-size: 0.9rem;
-      font-weight: 600;
-      text-align: center;
-      text-shadow: 0 1px 3px rgba(2, 8, 23, 0.7);
+      text-shadow: 0 1px 3px rgba(2,8,23,.7);
     }
+    footer a { color: var(--cyan-300); }
 
     @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
-        animation: none !important;
-        transition: none !important;
-      }
+      *, *::before, *::after { animation: none !important; transition: none !important; }
     }
   </style>
 </head>
 <body>
   <header class="hero">
-    <div class="inner">
-      <h1>Asaeg-o Dashboard</h1>
-      <p class="tagline">Your project at a glance: status, progress, tasks and activity.</p>
-      <div class="meta">
-        <span class="chip good">Live on GitHub Pages</span>
-        <span class="chip">Blue resin theme</span>
-        <span class="chip warn">Data placeholders</span>
-      </div>
+    <div class="wrap">
+      <h1>Asaeg-o Store</h1>
+      <p>Quality used and new items from our eBay and Facebook Marketplace listings. Choose your item, then pay with Stripe or PayPal.</p>
     </div>
   </header>
 
+  <main class="wrap">
+    <div class="toolbar" role="search">
+      <input id="q" type="search" placeholder="Search items" aria-label="Search items">
+      <select id="platform" aria-label="Filter by platform">
+        <option value="all">All platforms</option>
+        <option value="eBay">eBay</option>
+        <option value="Facebook">Facebook Marketplace</option>
+        <option value="Other">Other</option>
+      </select>
+      <select id="condition" aria-label="Filter by condition">
+        <option value="all">All conditions</option>
+        <option value="New">New</option>
+        <option value="Used - Like New">Used - Like New</option>
+        <option value="Used - Good">Used - Good</option>
+      </select>
+      <span class="count" id="count"></span>
+    </div>
+
+    <section class="grid" id="grid" aria-live="polite">
+      <div class="empty">Loading items...</div>
+    </section>
+
+    <section class="info">
+      Payments are handled securely by Stripe or PayPal. We do not store your card or account details on this site. Stock counts shown here are for guidance; we confirm availability after your order.
+    </section>
+  </main>
+
+  <dialog id="checkout" aria-labelledby="checkoutTitle">
+    <form method="dialog" class="modal" id="checkoutForm">
+      <h2 id="checkoutTitle">Checkout</h2>
+      <p class="sum" id="sum"></p>
+      <fieldset style="border:none">
+        <legend style="font-weight:800; margin-bottom:.4rem">Choose how to pay</legend>
+        <div class="opts" id="opts"></div>
+      </fieldset>
+      <p class="note" id="payNote">You will be taken to the secure payment page of the provider you choose.</p>
+      <div class="row">
+        <button type="button" class="ghost" id="cancel">Cancel</button>
+        <button type="button" class="btn" id="continue" style="margin-top:0;width:auto;padding:.7rem 1.2rem">Continue to payment</button>
+      </div>
+    </form>
+  </dialog>
+
   <div class="wrap">
-    <main class="grid">
-      <section class="card">
-        <span class="sheen"></span><span class="cut"></span>
-        <div class="label">Status</div>
-        <div class="value">Live</div>
-        <div class="note">Site is published and reachable</div>
-      </section>
-
-      <section class="card">
-        <span class="sheen"></span><span class="cut"></span>
-        <div class="label">Metric A</div>
-        <div class="value">--</div>
-        <div class="note">Replace with your data</div>
-        <div class="bar"><span style="width: 0%"></span></div>
-      </section>
-
-      <section class="card">
-        <span class="sheen"></span><span class="cut"></span>
-        <div class="label">Metric B</div>
-        <div class="value">--</div>
-        <div class="note">Replace with your data</div>
-        <div class="bar"><span style="width: 0%"></span></div>
-      </section>
-
-      <section class="card">
-        <span class="sheen"></span><span class="cut"></span>
-        <div class="label">Open tasks</div>
-        <div class="value">0</div>
-        <div class="note">Items waiting for action</div>
-        <ul class="tasks">
-          <li>Connect real data source <span class="chip warn">Todo</span></li>
-          <li>Set up custom domain <span class="chip">Optional</span></li>
-          <li>Add first milestone <span class="chip">Todo</span></li>
-        </ul>
-      </section>
-
-      <section class="card wide">
-        <span class="sheen"></span><span class="cut"></span>
-        <div class="label">Trend (sample data)</div>
-        <div class="value">Growth curve</div>
-        <svg class="spark" viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true">
-          <defs>
-            <linearGradient id="lineGrad" x1="0" x2="1">
-              <stop offset="0" stop-color="#3b82f6"/>
-              <stop offset="1" stop-color="#67e8f9"/>
-            </linearGradient>
-            <linearGradient id="areaGrad" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0" stop-color="#67e8f9" stop-opacity="0.45"/>
-              <stop offset="1" stop-color="#67e8f9" stop-opacity="0"/>
-            </linearGradient>
-          </defs>
-          <path d="M0,58 L40,50 L80,54 L120,38 L160,42 L200,26 L240,30 L300,12 L300,70 L0,70 Z" fill="url(#areaGrad)"/>
-          <path d="M0,58 L40,50 L80,54 L120,38 L160,42 L200,26 L240,30 L300,12" fill="none" stroke="url(#lineGrad)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <div class="note">Replace with a real series when you have data</div>
-      </section>
-
-      <section class="card wide">
-        <span class="sheen"></span><span class="cut"></span>
-        <div class="label">Recent activity</div>
-        <div class="value">Nothing yet</div>
-        <table>
-          <thead>
-            <tr><th>When</th><th>Event</th><th>Status</th></tr>
-          </thead>
-          <tbody>
-            <tr><td>Today</td><td>Dashboard created</td><td><span class="chip good">Done</span></td></tr>
-            <tr><td>Today</td><td>Resin theme applied</td><td><span class="chip good">Done</span></td></tr>
-            <tr><td>Next</td><td>Add live data</td><td><span class="chip warn">Pending</span></td></tr>
-          </tbody>
-        </table>
-      </section>
-
-      <section class="card">
-        <span class="sheen"></span><span class="cut"></span>
-        <div class="label">Health</div>
-        <div class="value">Good</div>
-        <div class="note">Page loads with no errors</div>
-        <div class="bar"><span style="width: 92%"></span></div>
-      </section>
-
-      <section class="card">
-        <span class="sheen"></span><span class="cut"></span>
-        <div class="label">Setup progress</div>
-        <div class="value">40%</div>
-        <div class="note">Two of five steps complete</div>
-        <div class="bar"><span style="width: 40%"></span></div>
-      </section>
-    </main>
-
-    <footer>Asaeg-o &middot; Blue resin gradient dashboard</footer>
+    <footer>
+      Asaeg-o Store &middot; Items from eBay and Facebook Marketplace &middot; <a href="dashboard.html">Dashboard</a>
+    </footer>
   </div>
+
+  <script>
+    const state = { store: {}, products: [], selected: null };
+    const $ = (id) => document.getElementById(id);
+
+    function money(n) {
+      return new Intl.NumberFormat('en-US', { style: 'currency', currency: state.store.currency || 'USD' }).format(n);
+    }
+
+    function conditionClass(c) {
+      if (c === 'New') return 'good';
+      if (c && c.startsWith('Used - Like')) return 'warn';
+      return '';
+    }
+
+    function filtered() {
+      const q = $('q').value.trim().toLowerCase();
+      const p = $('platform').value;
+      const c = $('condition').value;
+      return state.products.filter((item) =>
+        (p === 'all' || item.platform === p) &&
+        (c === 'all' || item.condition === c) &&
+        (!q || [item.title, item.description, item.id].join(' ').toLowerCase().includes(q))
+      );
+    }
+
+    function buildCard(item) {
+      const card = document.createElement('article');
+      card.className = 'card';
+      card.itemScope = true;
+      card.innerHTML = '<span class="sheen"></span><span class="cut"></span>';
+
+      const thumb = item.image
+        ? Object.assign(document.createElement('img'), { src: item.image, alt: item.title, loading: 'lazy', className: 'thumb' })
+        : Object.assign(document.createElement('div'), { className: 'thumb', textContent: (item.title || '?').charAt(0).toUpperCase() });
+      card.appendChild(thumb);
+
+      const title = Object.assign(document.createElement('h3'), { className: 'title', textContent: item.title });
+      card.appendChild(title);
+
+      const price = Object.assign(document.createElement('div'), { className: 'price', textContent: money(item.price) });
+      card.appendChild(price);
+
+      const chips = document.createElement('div');
+      chips.className = 'chips';
+      chips.appendChild(Object.assign(document.createElement('span'), { className: 'chip', textContent: item.platform || 'Other' }));
+      chips.appendChild(Object.assign(document.createElement('span'), { className: 'chip ' + conditionClass(item.condition), textContent: item.condition || 'See listing' }));
+      const soldOut = !(item.quantity > 0);
+      chips.appendChild(Object.assign(document.createElement('span'), {
+        className: 'chip ' + (soldOut ? 'bad' : 'good'),
+        textContent: soldOut ? 'Sold out' : (item.quantity === 1 ? 'Only 1 left' : item.quantity + ' in stock')
+      }));
+      card.appendChild(chips);
+
+      card.appendChild(Object.assign(document.createElement('p'), { className: 'desc', textContent: item.description || '' }));
+
+      const btn = Object.assign(document.createElement('button'), {
+        className: 'btn', type: 'button', textContent: soldOut ? 'Sold out' : 'Buy now', disabled: soldOut
+      });
+      btn.addEventListener('click', () => openCheckout(item));
+      card.appendChild(btn);
+      return card;
+    }
+
+    function render() {
+      const items = filtered();
+      const grid = $('grid');
+      grid.replaceChildren();
+      if (!items.length) {
+        grid.appendChild(Object.assign(document.createElement('div'), { className: 'empty', textContent: 'No items match your search.' }));
+      } else {
+        items.forEach((item) => grid.appendChild(buildCard(item)));
+      }
+      $('count').textContent = items.length + (items.length === 1 ? ' item' : ' items');
+    }
+
+    function paypalUrl(item) {
+      const params = new URLSearchParams({
+        cmd: '_xclick',
+        business: state.store.paypalBusiness,
+        item_name: item.title,
+        item_number: item.id,
+        amount: Number(item.price).toFixed(2),
+        currency_code: state.store.currency || 'USD'
+      });
+      return 'https://www.paypal.com/cgi-bin/webscr?' + params.toString();
+    }
+
+    function openCheckout(item) {
+      state.selected = item;
+      const stripeOk = Boolean(item.stripeLink);
+      const paypalOk = Boolean(state.store.paypalBusiness);
+      $('sum').textContent = item.title + ' - ' + money(item.price);
+
+      const opts = $('opts');
+      opts.replaceChildren();
+      const options = [
+        { value: 'stripe', label: 'Card via Stripe', ok: stripeOk },
+        { value: 'paypal', label: 'PayPal', ok: paypalOk }
+      ];
+      options.forEach((o, i) => {
+        const label = document.createElement('label');
+        label.className = 'opt' + (o.ok ? '' : ' off');
+        const input = Object.assign(document.createElement('input'), { type: 'radio', name: 'pay', value: o.value, disabled: !o.ok, checked: o.ok && (i === 0 || !stripeOk) });
+        label.append(input, document.createTextNode(o.label + (o.ok ? '' : ' (not set up yet)')));
+        opts.appendChild(label);
+      });
+      $('continue').disabled = !(stripeOk || paypalOk);
+      $('checkout').showModal();
+    }
+
+    $('continue').addEventListener('click', () => {
+      const choice = document.querySelector('input[name="pay"]:checked');
+      if (!choice || !state.selected) return;
+      const url = choice.value === 'stripe' ? state.selected.stripeLink : paypalUrl(state.selected);
+      window.location.href = url;
+    });
+    $('cancel').addEventListener('click', () => $('checkout').close());
+
+    ['q', 'platform', 'condition'].forEach((id) => $(id).addEventListener('input', render));
+
+    function injectJsonLd() {
+      const s = state.store;
+      const data = {
+        '@context': 'https://schema.org',
+        '@graph': [
+          { '@type': 'WebSite', name: s.name, url: s.siteUrl, description: s.description },
+          {
+            '@type': 'ItemList',
+            name: s.name + ' items',
+            itemListElement: state.products.map((p, i) => ({
+              '@type': 'ListItem',
+              position: i + 1,
+              item: {
+                '@type': 'Product',
+                name: p.title,
+                description: p.description,
+                sku: p.id,
+                image: p.image || undefined,
+                offers: {
+                  '@type': 'Offer',
+                  price: Number(p.price).toFixed(2),
+                  priceCurrency: s.currency,
+                  availability: p.quantity > 0 ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut',
+                  itemCondition: p.condition && p.condition.startsWith('New') ? 'https://schema.org/NewCondition' : 'https://schema.org/UsedCondition'
+                }
+              }
+            }))
+          }
+        ]
+      };
+      const el = document.createElement('script');
+      el.type = 'application/ld+json';
+      el.textContent = JSON.stringify(data);
+      document.head.appendChild(el);
+    }
+
+    // Public, read-only Supabase key (safe to publish). Replace with your project values.
+    const SUPABASE_URL = 'https://YOUR-PROJECT.supabase.co';
+    const SUPABASE_ANON_KEY = 'YOUR-ANON-PUBLIC-KEY';
+
+    async function loadFromSupabase() {
+      if (!window.supabase || SUPABASE_URL.includes('YOUR-PROJECT')) return null;
+      const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      const { data, error } = await client
+        .from('products')
+        .select('*')
+        .eq('published', true)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return data.map((row) => ({
+        id: row.sku, title: row.title, price: Number(row.price), quantity: row.quantity,
+        condition: row.condition, platform: row.platform, description: row.description,
+        image: row.image_url, sourceUrl: row.source_url, stripeLink: row.stripe_link
+      }));
+    }
+
+    async function init() {
+      try {
+        let products = null;
+        try { products = await loadFromSupabase(); } catch (e) { products = null; }
+        const res = await fetch('products.json', { cache: 'no-cache' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        state.store = data.store || {};
+        state.products = products || (Array.isArray(data.products) ? data.products : []);
+        injectJsonLd();
+        render();
+      } catch (err) {
+        $('grid').replaceChildren(Object.assign(document.createElement('div'), { className: 'empty', textContent: 'Could not load items. Please refresh the page.' }));
+      }
+    }
+    init();
+  </script>
 </body>
 </html>

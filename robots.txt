@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Sitemap: https://zayaiken21.github.io/asaeg-o/sitemap.xml

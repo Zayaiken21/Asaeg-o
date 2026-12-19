@@ -1,0 +1,47 @@
+{
+  "store": {
+    "name": "Asaeg-o Store",
+    "siteUrl": "https://zayaiken21.github.io/asaeg-o/",
+    "currency": "USD",
+    "paypalBusiness": "",
+    "description": "Quality items from our eBay and Facebook Marketplace listings, all in one place."
+  },
+  "products": [
+    {
+      "id": "AS-001",
+      "title": "Example Item - Replace Me",
+      "price": 49.99,
+      "quantity": 3,
+      "condition": "Used - Like New",
+      "platform": "eBay",
+      "description": "Replace this sample with a real item. Describe the item, its features and any flaws.",
+      "image": "",
+      "sourceUrl": "",
+      "stripeLink": ""
+    },
+    {
+      "id": "AS-002",
+      "title": "Second Example Item",
+      "price": 125.0,
+      "quantity": 1,
+      "condition": "New",
+      "platform": "Facebook",
+      "description": "Sample listing from Facebook Marketplace. Edit or delete this entry.",
+      "image": "",
+      "sourceUrl": "",
+      "stripeLink": ""
+    },
+    {
+      "id": "AS-003",
+      "title": "Sold Out Example",
+      "price": 15.5,
+      "quantity": 0,
+      "condition": "Used - Good",
+      "platform": "Other",
+      "description": "Items with quantity 0 show as sold out.",
+      "image": "",
+      "sourceUrl": "",
+      "stripeLink": ""
+    }
+  ]
+}
