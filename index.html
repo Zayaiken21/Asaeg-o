@@ -6,55 +6,194 @@
   <title>Asaeg-o Dashboard</title>
   <style>
     :root {
+      --blue-950: #061229;
       --blue-900: #0b1f3a;
       --blue-700: #1d4f91;
       --blue-500: #3b82f6;
+      --blue-400: #60a5fa;
       --blue-300: #93c5fd;
-      --card: rgba(255, 255, 255, 0.08);
+      --cyan-300: #67e8f9;
       --text: #f1f5ff;
       --muted: #b6c8e6;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
+
     body {
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       color: var(--text);
       min-height: 100vh;
-      background: linear-gradient(135deg, var(--blue-900) 0%, var(--blue-700) 55%, var(--blue-500) 100%);
-      background-attachment: fixed;
       padding: 2rem 1.25rem;
+      position: relative;
+      overflow-x: hidden;
+      background: var(--blue-950);
     }
-    header {
-      max-width: 1100px;
-      margin: 0 auto 2rem;
+
+    /* Flowing gradient base */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: -50%;
+      z-index: -2;
+      background: linear-gradient(120deg, var(--blue-950), var(--blue-900), var(--blue-700), var(--blue-500), var(--cyan-300), var(--blue-700), var(--blue-950));
+      background-size: 300% 300%;
+      animation: flow 18s ease-in-out infinite;
+      filter: saturate(1.15);
     }
-    header h1 { font-size: 2rem; font-weight: 700; }
+
+    /* Resin blobs drifting through the background */
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background:
+        radial-gradient(40% 35% at 20% 25%, rgba(96, 165, 250, 0.45), transparent 70%),
+        radial-gradient(35% 30% at 80% 20%, rgba(103, 232, 249, 0.35), transparent 70%),
+        radial-gradient(45% 40% at 70% 85%, rgba(59, 130, 246, 0.40), transparent 70%),
+        radial-gradient(30% 28% at 10% 90%, rgba(147, 197, 253, 0.30), transparent 70%);
+      filter: blur(40px);
+      animation: drift 22s ease-in-out infinite alternate;
+    }
+
+    @keyframes flow {
+      0%   { background-position: 0% 50%; }
+      50%  { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    @keyframes drift {
+      0%   { transform: translate3d(-3%, -2%, 0) scale(1); }
+      50%  { transform: translate3d(3%, 2%, 0) scale(1.08); }
+      100% { transform: translate3d(-2%, 3%, 0) scale(0.97); }
+    }
+    @keyframes glowPulse {
+      0%, 100% { opacity: 0.55; }
+      50%      { opacity: 1; }
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    @keyframes sheen {
+      0%   { transform: translateX(-120%) skewX(-18deg); }
+      60%, 100% { transform: translateX(220%) skewX(-18deg); }
+    }
+
+    header, .grid, footer { position: relative; max-width: 1100px; margin-left: auto; margin-right: auto; }
+    header { margin-bottom: 2rem; }
+    header h1 {
+      font-size: 2.2rem;
+      font-weight: 800;
+      background: linear-gradient(90deg, #ffffff, var(--cyan-300), var(--blue-300), #ffffff);
+      background-size: 250% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: flow 8s linear infinite;
+      text-shadow: 0 0 30px rgba(96, 165, 250, 0.35);
+    }
     header p { color: var(--muted); margin-top: 0.35rem; }
+
     .grid {
-      max-width: 1100px;
-      margin: 0 auto;
       display: grid;
-      gap: 1.25rem;
+      gap: 1.4rem;
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     }
+
+    /* Resin card: glossy glass layer with a glowing, slowly rotating rim */
     .card {
-      background: var(--card);
-      border: 1px solid rgba(147, 197, 253, 0.25);
-      border-radius: 16px;
-      padding: 1.4rem;
-      backdrop-filter: blur(6px);
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+      position: relative;
+      isolation: isolate;
+      padding: 1.5rem;
+      border-radius: 18px;
+      background:
+        linear-gradient(160deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.04) 45%, rgba(147, 197, 253, 0.10)),
+        rgba(11, 31, 58, 0.45);
+      backdrop-filter: blur(14px) saturate(1.3);
+      -webkit-backdrop-filter: blur(14px) saturate(1.3);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.35),
+        inset 0 -12px 24px rgba(59, 130, 246, 0.15),
+        0 12px 40px rgba(2, 8, 23, 0.45),
+        0 0 28px rgba(59, 130, 246, 0.25);
+      overflow: hidden;
+      transition: transform 0.35s ease, box-shadow 0.35s ease;
     }
-    .card .label { color: var(--muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; }
-    .card .value { font-size: 2rem; font-weight: 700; margin-top: 0.4rem; }
-    .card .note { color: var(--blue-300); font-size: 0.9rem; margin-top: 0.3rem; }
+    .card:hover {
+      transform: translateY(-4px) scale(1.01);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.45),
+        inset 0 -12px 24px rgba(59, 130, 246, 0.2),
+        0 18px 50px rgba(2, 8, 23, 0.5),
+        0 0 44px rgba(103, 232, 249, 0.40);
+    }
+
+    /* Rotating glowing gradient rim */
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: -2px;
+      z-index: -2;
+      border-radius: inherit;
+      background: conic-gradient(from 0deg, transparent 0 40%, var(--cyan-300), var(--blue-500), transparent 75%);
+      animation: spin 6s linear infinite;
+      opacity: 0.8;
+      filter: blur(6px);
+    }
+    /* Inner mask so only the rim glows */
+    .card::after {
+      content: "";
+      position: absolute;
+      inset: 1px;
+      z-index: -1;
+      border-radius: 17px;
+      background:
+        linear-gradient(160deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.03) 50%, rgba(147, 197, 253, 0.08)),
+        rgba(8, 24, 48, 0.82);
+    }
+
+    /* Glossy sheen sweep across resin surface */
+    .card .sheen {
+      position: absolute;
+      top: 0; bottom: 0; left: 0;
+      width: 45%;
+      z-index: 0;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
+      animation: sheen 7s ease-in-out infinite;
+      pointer-events: none;
+    }
+    .card > *:not(.sheen) { position: relative; z-index: 1; }
+
+    .card .label {
+      color: var(--muted);
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .card .value {
+      font-size: 2.1rem;
+      font-weight: 800;
+      margin-top: 0.45rem;
+      text-shadow: 0 0 18px rgba(96, 165, 250, 0.6);
+      animation: glowPulse 4s ease-in-out infinite;
+    }
+    .card .note { color: var(--blue-300); font-size: 0.9rem; margin-top: 0.35rem; }
+
     .wide { grid-column: span 2; }
     @media (max-width: 640px) { .wide { grid-column: span 1; } }
+
     footer {
-      max-width: 1100px;
-      margin: 2.5rem auto 0;
+      margin-top: 2.75rem;
       color: var(--muted);
       font-size: 0.85rem;
       text-align: center;
+      text-shadow: 0 0 12px rgba(96, 165, 250, 0.5);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
     }
   </style>
 </head>
@@ -66,32 +205,37 @@
 
   <main class="grid">
     <section class="card">
+      <span class="sheen"></span>
       <div class="label">Status</div>
       <div class="value">Live</div>
       <div class="note">Hosted on GitHub Pages</div>
     </section>
     <section class="card">
+      <span class="sheen"></span>
       <div class="label">Metric A</div>
       <div class="value">--</div>
       <div class="note">Replace with your data</div>
     </section>
     <section class="card">
+      <span class="sheen"></span>
       <div class="label">Metric B</div>
       <div class="value">--</div>
       <div class="note">Replace with your data</div>
     </section>
     <section class="card wide">
+      <span class="sheen"></span>
       <div class="label">Recent activity</div>
       <div class="value">Nothing yet</div>
       <div class="note">Activity feed placeholder</div>
     </section>
     <section class="card">
+      <span class="sheen"></span>
       <div class="label">Tasks</div>
       <div class="value">0</div>
       <div class="note">Open items</div>
     </section>
   </main>
 
-  <footer>Asaeg-o &middot; Blue gradient theme</footer>
+  <footer>Asaeg-o &middot; Blue resin gradient theme</footer>
 </body>
 </html>
