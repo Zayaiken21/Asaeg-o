@@ -4,7 +4,9 @@
     "siteUrl": "https://zayaiken21.github.io/asaeg-o/",
     "currency": "USD",
     "paypalBusiness": "",
-    "description": "Quality items from our eBay and Facebook Marketplace listings, all in one place."
+    "description": "Quality items from our eBay and Facebook Marketplace listings, all in one place.",
+    "shippingPolicy": "",
+    "returnPolicy": ""
   },
   "products": [
     {
