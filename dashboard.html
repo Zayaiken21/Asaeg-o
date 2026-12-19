@@ -3,437 +3,322 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Asaeg-o Dashboard</title>
+  <meta name="robots" content="noindex, nofollow">
+  <title>Store Dashboard | Asaeg-o</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    :root {
-      --blue-950: #061229;
-      --blue-900: #0b1f3a;
-      --blue-700: #1d4f91;
-      --blue-500: #3b82f6;
-      --blue-300: #93c5fd;
-      --cyan-300: #67e8f9;
-      --text: #ffffff;
-      --muted: #dbeafe;
-      --good: #6ee7b7;
-      --warn: #fde68a;
-      --bad: #fca5a5;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
-    body {
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      color: var(--text);
-      min-height: 100vh;
-      padding: 0 1.25rem 2rem;
-      position: relative;
-      overflow-x: hidden;
-      background: var(--blue-950);
-    }
-
-    /* Flowing gradient base */
-    body::before {
-      content: "";
-      position: fixed;
-      inset: -50%;
-      z-index: -2;
-      background: linear-gradient(120deg, var(--blue-950), var(--blue-900), var(--blue-700), var(--blue-500), var(--cyan-300), var(--blue-700), var(--blue-950));
-      background-size: 300% 300%;
-      animation: flow 18s ease-in-out infinite;
-    }
-    /* Resin blobs */
-    body::after {
-      content: "";
-      position: fixed;
-      inset: 0;
-      z-index: -1;
-      pointer-events: none;
-      background:
-        radial-gradient(40% 35% at 20% 25%, rgba(96, 165, 250, 0.45), transparent 70%),
-        radial-gradient(35% 30% at 80% 20%, rgba(103, 232, 249, 0.35), transparent 70%),
-        radial-gradient(45% 40% at 70% 85%, rgba(59, 130, 246, 0.40), transparent 70%),
-        radial-gradient(30% 28% at 10% 90%, rgba(147, 197, 253, 0.30), transparent 70%);
-      filter: blur(40px);
-      animation: drift 22s ease-in-out infinite alternate;
-    }
-
-    @keyframes flow {
-      0%   { background-position: 0% 50%; }
-      50%  { background-position: 100% 50%; }
-      100% { background-position: 0% 50%; }
-    }
-    @keyframes drift {
-      0%   { transform: translate3d(-3%, -2%, 0) scale(1); }
-      50%  { transform: translate3d(3%, 2%, 0) scale(1.08); }
-      100% { transform: translate3d(-2%, 3%, 0) scale(0.97); }
-    }
-    @keyframes glowPulse {
-      0%, 100% { opacity: 0.8; }
-      50%      { opacity: 1; }
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    @keyframes sheen {
-      0%   { transform: translateX(-120%) skewX(-18deg); }
-      60%, 100% { transform: translateX(260%) skewX(-18deg); }
-    }
-    @keyframes grow {
-      from { width: 0; }
-    }
-
-    /* ---------- Hero with angled gradient cut ---------- */
-    .hero {
-      position: relative;
-      margin: 0 -1.25rem 2.25rem;
-      padding: 3.2rem 1.75rem 4.2rem;
-      clip-path: polygon(0 0, 100% 0, 100% 80%, 0 100%);
-      background: linear-gradient(115deg, rgba(6, 18, 41, 0.92), rgba(29, 79, 145, 0.85) 50%, rgba(59, 130, 246, 0.75));
-      box-shadow: 0 20px 60px rgba(2, 8, 23, 0.5);
-    }
-    .hero::before {
-      /* thin glowing cut line */
-      content: "";
-      position: absolute;
-      left: 0; right: 0; bottom: 0;
-      height: 3px;
-      background: linear-gradient(90deg, transparent, var(--cyan-300), var(--blue-300), transparent);
-      transform: translateY(0);
-    }
-    .hero .inner {
-      max-width: 1100px;
-      margin: 0 auto;
-    }
-    .hero h1 {
-      font-size: clamp(2.2rem, 5vw, 3.2rem);
-      font-weight: 900;
-      letter-spacing: -0.01em;
-      color: #ffffff;
-      text-shadow: 0 2px 4px rgba(2, 8, 23, 0.6), 0 0 26px rgba(103, 232, 249, 0.55);
-    }
-    .hero .tagline {
-      margin-top: 0.5rem;
-      font-size: 1.1rem;
-      font-weight: 600;
-      color: #f0f9ff;
-      text-shadow: 0 1px 3px rgba(2, 8, 23, 0.7);
-    }
-    .hero .meta {
-      margin-top: 1.25rem;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.6rem;
-    }
-    .chip {
-      display: inline-block;
-      padding: 0.35rem 0.8rem;
-      border-radius: 999px;
-      font-size: 0.85rem;
-      font-weight: 700;
-      color: #ffffff;
-      background: linear-gradient(90deg, rgba(103, 232, 249, 0.35), rgba(59, 130, 246, 0.45));
-      border: 1px solid rgba(255, 255, 255, 0.35);
-      text-shadow: 0 1px 2px rgba(2, 8, 23, 0.6);
-    }
-    .chip.good { background: linear-gradient(90deg, rgba(110, 231, 183, 0.35), rgba(16, 185, 129, 0.45)); }
-    .chip.warn { background: linear-gradient(90deg, rgba(253, 230, 138, 0.35), rgba(245, 158, 11, 0.45)); }
-    .chip.bad  { background: linear-gradient(90deg, rgba(252, 165, 165, 0.35), rgba(239, 68, 68, 0.45)); }
-
-    .wrap { max-width: 1100px; margin: 0 auto; }
-
-    .grid {
-      display: grid;
-      gap: 1.4rem;
-      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-    }
-
-    /* ---------- Resin cards ---------- */
-    .card {
-      position: relative;
-      isolation: isolate;
-      padding: 1.5rem;
-      border-radius: 18px;
-      background:
-        linear-gradient(160deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.04) 45%, rgba(147, 197, 253, 0.10)),
-        rgba(11, 31, 58, 0.45);
-      backdrop-filter: blur(14px) saturate(1.3);
-      -webkit-backdrop-filter: blur(14px) saturate(1.3);
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.35),
-        inset 0 -12px 24px rgba(59, 130, 246, 0.15),
-        0 12px 40px rgba(2, 8, 23, 0.45),
-        0 0 28px rgba(59, 130, 246, 0.25);
-      overflow: hidden;
-      transition: transform 0.35s ease, box-shadow 0.35s ease;
-    }
-    .card:hover {
-      transform: translateY(-4px) scale(1.01);
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.45),
-        inset 0 -12px 24px rgba(59, 130, 246, 0.2),
-        0 18px 50px rgba(2, 8, 23, 0.5),
-        0 0 44px rgba(103, 232, 249, 0.40);
-    }
-    .card::before {
-      content: "";
-      position: absolute;
-      inset: -2px;
-      z-index: -2;
-      border-radius: inherit;
-      background: conic-gradient(from 0deg, transparent 0 40%, var(--cyan-300), var(--blue-500), transparent 75%);
-      animation: spin 6s linear infinite;
-      opacity: 0.85;
-      filter: blur(6px);
-    }
-    .card::after {
-      content: "";
-      position: absolute;
-      inset: 1px;
-      z-index: -1;
-      border-radius: 17px;
-      background:
-        linear-gradient(160deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.03) 50%, rgba(147, 197, 253, 0.08)),
-        rgba(8, 24, 48, 0.88);
-    }
-    .sheen {
-      position: absolute;
-      top: 0; bottom: 0; left: 0;
-      width: 45%;
-      z-index: 0;
-      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
-      animation: sheen 7s ease-in-out infinite;
-      pointer-events: none;
-    }
-    /* Angled gradient cut in each card corner */
-    .cut {
-      position: absolute;
-      top: 0; right: 0;
-      width: 90px; height: 34px;
-      z-index: 0;
-      background: linear-gradient(90deg, var(--blue-500), var(--cyan-300));
-      clip-path: polygon(30% 0, 100% 0, 100% 100%, 0 100%);
-      opacity: 0.9;
-    }
-    .card > *:not(.sheen):not(.cut) { position: relative; z-index: 1; }
-
-    .card .label {
-      color: var(--muted);
-      font-size: 0.8rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      text-shadow: 0 1px 2px rgba(2, 8, 23, 0.7);
-    }
-    .card .value {
-      font-size: 2.2rem;
-      font-weight: 900;
-      margin-top: 0.45rem;
-      color: #ffffff;
-      text-shadow: 0 2px 4px rgba(2, 8, 23, 0.7), 0 0 18px rgba(96, 165, 250, 0.7);
-      animation: glowPulse 4s ease-in-out infinite;
-    }
-    .card .note {
-      color: #e0f2fe;
-      font-size: 0.95rem;
-      font-weight: 500;
-      margin-top: 0.35rem;
-      text-shadow: 0 1px 2px rgba(2, 8, 23, 0.7);
-    }
-
-    /* Progress bars */
-    .bar {
-      margin-top: 0.9rem;
-      height: 10px;
-      border-radius: 999px;
-      background: rgba(2, 8, 23, 0.5);
-      overflow: hidden;
-      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.4);
-    }
-    .bar > span {
-      display: block;
-      height: 100%;
-      border-radius: inherit;
-      background: linear-gradient(90deg, var(--blue-500), var(--cyan-300));
-      box-shadow: 0 0 12px rgba(103, 232, 249, 0.7);
-      animation: grow 1.6s ease-out;
-    }
-
-    /* Section titles with angled cut */
-    .section-title {
-      margin: 2.6rem 0 1rem;
-      display: inline-block;
-      font-size: 1.25rem;
-      font-weight: 800;
-      padding: 0.45rem 1.4rem 0.45rem 0.9rem;
-      color: #ffffff;
-      background: linear-gradient(90deg, var(--blue-700), var(--blue-500));
-      clip-path: polygon(0 0, 100% 0, 92% 100%, 0 100%);
-      text-shadow: 0 1px 3px rgba(2, 8, 23, 0.6);
-    }
-
-    .wide { grid-column: span 2; }
-    @media (max-width: 720px) { .wide { grid-column: span 1; } }
-
-    /* Lists and tables */
-    ul.tasks { list-style: none; margin-top: 0.8rem; }
-    ul.tasks li {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 0.75rem;
-      padding: 0.65rem 0;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.18);
-      font-weight: 600;
-      color: #ffffff;
-      text-shadow: 0 1px 2px rgba(2, 8, 23, 0.6);
-    }
-    ul.tasks li:last-child { border-bottom: none; }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-top: 0.8rem;
-      font-size: 0.95rem;
-    }
-    th, td {
-      text-align: left;
-      padding: 0.6rem 0.5rem;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.18);
-      color: #ffffff;
-      font-weight: 500;
-    }
-    th {
-      color: var(--cyan-300);
-      font-size: 0.78rem;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      font-weight: 800;
-    }
-
-    /* Sparkline */
-    .spark { margin-top: 0.8rem; width: 100%; height: 70px; }
-
-    footer {
-      margin-top: 3rem;
-      padding-top: 1.25rem;
-      border-top: 2px solid transparent;
-      border-image: linear-gradient(90deg, transparent, var(--cyan-300), transparent) 1;
-      color: #e0f2fe;
-      font-size: 0.9rem;
-      font-weight: 600;
-      text-align: center;
-      text-shadow: 0 1px 3px rgba(2, 8, 23, 0.7);
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
-        animation: none !important;
-        transition: none !important;
-      }
-    }
+    :root { --navy:#0b1f3a; --navy-deep:#061229; --blue:#1d4f91; --blue-mid:#2563eb; --cyan:#67e8f9; --ink:#0f172a; --ink-soft:#475569; --paper:#f5f8fd; --line:#dbe6f5; --bad:#991b1b; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--paper); min-height:100vh; }
+    header { background: var(--navy); color:#fff; padding: 1rem 1.25rem; display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap; }
+    header h1 { font-size: 1.15rem; margin:0; font-weight:900; }
+    header h1 span { color: var(--cyan); }
+    main { max-width: 1100px; margin: 1.5rem auto; padding: 0 1.25rem 3rem; }
+    .card { background:#fff; border:1px solid var(--line); border-radius:16px; padding:1.4rem; box-shadow: 0 8px 24px rgba(15,23,42,.06); margin-bottom: 1.25rem; }
+    .card h2 { font-size: 1.15rem; margin: 0 0 .9rem; }
+    label { display:block; font-weight:700; font-size:.9rem; margin: .7rem 0 .25rem; }
+    input, select, textarea { width:100%; font: inherit; color: var(--ink); padding:.6rem .8rem; border-radius:10px; border:1px solid var(--line); background:#fff; }
+    textarea { min-height: 70px; }
+    .grid2 { display:grid; grid-template-columns: 1fr 1fr; gap:.8rem; }
+    @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
+    button { font: inherit; font-weight:800; color:#fff; cursor:pointer; padding:.65rem 1.1rem; border-radius:10px; margin-top:.8rem; border:0; background: linear-gradient(90deg, var(--blue), var(--blue-mid)); }
+    button.ghost { background:#fff; color: var(--ink); border:1px solid var(--line); }
+    button.danger { background: #b91c1c; }
+    button:disabled { background:#cbd5e1; color:#334155; cursor:not-allowed; }
+    .row { display:flex; gap:.6rem; flex-wrap:wrap; align-items:center; }
+    table { width:100%; border-collapse: collapse; margin-top: .8rem; font-size:.94rem; }
+    th, td { text-align:left; padding:.55rem .5rem; border-bottom:1px solid var(--line); }
+    th { font-size:.78rem; text-transform:uppercase; letter-spacing:.06em; color: var(--ink-soft); }
+    .msg { margin:.6rem 0; font-weight:700; color: var(--blue-mid); min-height:1.2em; }
+    .msg.err { color: var(--bad); }
+    .hidden { display:none !important; }
+    .login { max-width: 420px; margin: 4rem auto; }
+    .thumb { width: 56px; height: 42px; object-fit: cover; border-radius: 8px; background: #e0ecff; display:block; }
+    .hint { color: var(--ink-soft); font-size: .86rem; margin-top: .3rem; }
+    a.link { color: var(--blue-mid); }
   </style>
 </head>
 <body>
-  <header class="hero">
-    <div class="inner">
-      <h1>Asaeg-o Dashboard</h1>
-      <p class="tagline">Your project at a glance: status, progress, tasks and activity.</p>
-      <div class="meta">
-        <span class="chip good">Live on GitHub Pages</span>
-        <span class="chip">Blue resin theme</span>
-        <span class="chip warn">Data placeholders</span>
-      </div>
+  <header>
+    <h1>Asaeg-o <span>Dashboard</span></h1>
+    <div class="row">
+      <a class="link" href="index.html" style="color:#dbeafe">View store</a>
+      <button class="ghost hidden" type="button" id="logout" style="margin:0;color:var(--ink)">Sign out</button>
     </div>
   </header>
 
-  <div class="wrap">
-    <main class="grid">
+  <main>
+    <!-- Admin sign-in -->
+    <section id="loginView" class="card login hidden">
+      <h2>Admin sign in</h2>
+      <form id="loginForm">
+        <label for="email">Admin email</label>
+        <input id="email" type="email" required autocomplete="username">
+        <label for="password">Password</label>
+        <input id="password" type="password" required autocomplete="current-password">
+        <button type="submit" id="loginBtn">Sign in</button>
+      </form>
+      <div class="msg" id="loginMsg" role="status"></div>
+      <p class="hint">Only accounts listed as admins can open this page.</p>
+    </section>
+
+    <!-- Admin tools -->
+    <div id="adminView" class="hidden">
       <section class="card">
-        <span class="sheen"></span><span class="cut"></span>
-        <div class="label">Status</div>
-        <div class="value">Live</div>
-        <div class="note">Site is published and reachable</div>
+        <h2>Store settings</h2>
+        <form id="settingsForm">
+          <div class="grid2">
+            <div><label for="s_name">Store name</label><input id="s_name"></div>
+            <div><label for="s_siteUrl">Site address</label><input id="s_siteUrl" type="url" placeholder="https://your-site/"></div>
+            <div><label for="s_currency">Currency</label><input id="s_currency" maxlength="3" placeholder="USD"></div>
+            <div><label for="s_contactEmail">Contact email (shown in footer)</label><input id="s_contactEmail" type="email"></div>
+            <div><label for="s_paypal">PayPal business email</label><input id="s_paypal" type="email"></div>
+            <div><label for="s_featured">Featured item SKUs</label><input id="s_featured" placeholder="AS-001, AS-002"></div>
+          </div>
+          <label for="s_description">Store description (for search engines)</label>
+          <textarea id="s_description"></textarea>
+          <div class="grid2">
+            <div><label for="s_heroEyebrow">Small line above headline</label><input id="s_heroEyebrow"></div>
+            <div><label for="s_heroTitle">Headline</label><input id="s_heroTitle"></div>
+          </div>
+          <label for="s_heroLead">Intro sentence</label>
+          <textarea id="s_heroLead"></textarea>
+          <label for="s_storyBody1">Story paragraph</label>
+          <textarea id="s_storyBody1"></textarea>
+          <div class="grid2">
+            <div><label for="s_shippingPolicy">Shipping policy</label><textarea id="s_shippingPolicy"></textarea></div>
+            <div><label for="s_returnPolicy">Return policy</label><textarea id="s_returnPolicy"></textarea></div>
+          </div>
+          <button type="submit" id="settingsSave">Save settings</button>
+          <div class="msg" id="settingsMsg" role="status"></div>
+        </form>
       </section>
 
       <section class="card">
-        <span class="sheen"></span><span class="cut"></span>
-        <div class="label">Metric A</div>
-        <div class="value">--</div>
-        <div class="note">Replace with your data</div>
-        <div class="bar"><span style="width: 0%"></span></div>
+        <h2 id="formTitle">Add an item</h2>
+        <form id="productForm">
+          <input type="hidden" id="editId">
+          <div class="grid2">
+            <div><label for="sku">SKU</label><input id="sku" required></div>
+            <div><label for="title">Title</label><input id="title" required></div>
+            <div><label for="price">Price</label><input id="price" type="number" step="0.01" min="0" required></div>
+            <div><label for="quantity">Quantity</label><input id="quantity" type="number" min="0" required></div>
+            <div><label for="condition">Condition</label>
+              <select id="condition"><option>New</option><option>Used - Like New</option><option>Used - Good</option></select></div>
+            <div><label for="platform">Listed on</label>
+              <select id="platform"><option>eBay</option><option>Facebook</option><option>Other</option></select></div>
+            <div><label for="imageFile">Photo (uploaded to Supabase)</label><input id="imageFile" type="file" accept="image/*"></div>
+            <div><label for="image_url">Or photo URL</label><input id="image_url" type="url"></div>
+            <div><label for="source_url">Original listing URL</label><input id="source_url" type="url"></div>
+            <div><label for="stripe_link">Stripe Payment Link</label><input id="stripe_link" type="url"></div>
+            <div><label for="published">Show on store</label>
+              <select id="published"><option value="true">Yes</option><option value="false">No</option></select></div>
+          </div>
+          <label for="description">Description</label>
+          <textarea id="description"></textarea>
+          <div class="row">
+            <button type="submit" id="saveBtn">Add item</button>
+            <button type="button" class="ghost" id="resetBtn">Clear</button>
+          </div>
+          <div class="msg" id="formMsg" role="status"></div>
+        </form>
       </section>
 
       <section class="card">
-        <span class="sheen"></span><span class="cut"></span>
-        <div class="label">Metric B</div>
-        <div class="value">--</div>
-        <div class="note">Replace with your data</div>
-        <div class="bar"><span style="width: 0%"></span></div>
-      </section>
-
-      <section class="card">
-        <span class="sheen"></span><span class="cut"></span>
-        <div class="label">Open tasks</div>
-        <div class="value">0</div>
-        <div class="note">Items waiting for action</div>
-        <ul class="tasks">
-          <li>Connect real data source <span class="chip warn">Todo</span></li>
-          <li>Set up custom domain <span class="chip">Optional</span></li>
-          <li>Add first milestone <span class="chip">Todo</span></li>
-        </ul>
-      </section>
-
-      <section class="card wide">
-        <span class="sheen"></span><span class="cut"></span>
-        <div class="label">Trend (sample data)</div>
-        <div class="value">Growth curve</div>
-        <svg class="spark" viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true">
-          <defs>
-            <linearGradient id="lineGrad" x1="0" x2="1">
-              <stop offset="0" stop-color="#3b82f6"/>
-              <stop offset="1" stop-color="#67e8f9"/>
-            </linearGradient>
-            <linearGradient id="areaGrad" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0" stop-color="#67e8f9" stop-opacity="0.45"/>
-              <stop offset="1" stop-color="#67e8f9" stop-opacity="0"/>
-            </linearGradient>
-          </defs>
-          <path d="M0,58 L40,50 L80,54 L120,38 L160,42 L200,26 L240,30 L300,12 L300,70 L0,70 Z" fill="url(#areaGrad)"/>
-          <path d="M0,58 L40,50 L80,54 L120,38 L160,42 L200,26 L240,30 L300,12" fill="none" stroke="url(#lineGrad)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <div class="note">Replace with a real series when you have data</div>
-      </section>
-
-      <section class="card wide">
-        <span class="sheen"></span><span class="cut"></span>
-        <div class="label">Recent activity</div>
-        <div class="value">Nothing yet</div>
+        <h2>Items</h2>
         <table>
-          <thead>
-            <tr><th>When</th><th>Event</th><th>Status</th></tr>
-          </thead>
-          <tbody>
-            <tr><td>Today</td><td>Dashboard created</td><td><span class="chip good">Done</span></td></tr>
-            <tr><td>Today</td><td>Resin theme applied</td><td><span class="chip good">Done</span></td></tr>
-            <tr><td>Next</td><td>Add live data</td><td><span class="chip warn">Pending</span></td></tr>
-          </tbody>
+          <thead><tr><th></th><th>SKU</th><th>Title</th><th>Price</th><th>Qty</th><th>On store</th><th></th></tr></thead>
+          <tbody id="rows"></tbody>
         </table>
       </section>
+    </div>
+  </main>
 
-      <section class="card">
-        <span class="sheen"></span><span class="cut"></span>
-        <div class="label">Health</div>
-        <div class="value">Good</div>
-        <div class="note">Page loads with no errors</div>
-        <div class="bar"><span style="width: 92%"></span></div>
-      </section>
+  <script>
+    // Public Supabase values (safe to publish). Replace with your project's URL and anon key.
+    const SUPABASE_URL = 'https://YOUR-PROJECT.supabase.co';
+    const SUPABASE_ANON_KEY = 'YOUR-ANON-PUBLIC-KEY';
+    const BUCKET = 'product-images';
 
-      <section class="card">
-        <span class="sheen"></span><span class="cut"></span>
-        <div class="label">Setup progress</div>
-        <div class="value">40%</div>
-        <div class="note">Two of five steps complete</div>
-        <div class="bar"><span style="width: 40%"></span></div>
-      </section>
-    </main>
+    const $ = (id) => document.getElementById(id);
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    <footer>Asaeg-o &middot; Blue resin gradient dashboard</footer>
-  </div>
+    function show(view) {
+      $('loginView').classList.toggle('hidden', view !== 'login');
+      $('adminView').classList.toggle('hidden', view !== 'admin');
+      $('logout').classList.toggle('hidden', view !== 'admin');
+    }
+
+    async function isAdmin(user) {
+      const { data, error } = await sb.from('admins').select('user_id').eq('user_id', user.id).maybeSingle();
+      return !error && !!data;
+    }
+
+    async function enterIfAdmin() {
+      const { data } = await sb.auth.getSession();
+      if (data.session && await isAdmin(data.session.user)) {
+        show('admin');
+        await Promise.all([loadSettings(), loadRows()]);
+      } else {
+        if (data.session) await sb.auth.signOut();
+        show('login');
+      }
+    }
+
+    // ---------- Sign in ----------
+    $('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      $('loginBtn').disabled = true;
+      $('loginMsg').classList.remove('err');
+      $('loginMsg').textContent = 'Signing in...';
+      const { data, error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
+      $('password').value = '';
+      $('loginBtn').disabled = false;
+      if (error || !data.user || !(await isAdmin(data.user))) {
+        await sb.auth.signOut();
+        $('loginMsg').classList.add('err');
+        $('loginMsg').textContent = 'Sign-in failed, or this account is not an admin.';
+        return;
+      }
+      $('loginMsg').textContent = '';
+      enterIfAdmin();
+    });
+    $('logout').addEventListener('click', async () => { await sb.auth.signOut(); show('login'); });
+
+    // ---------- Store settings ----------
+    const SETTING_FIELDS = ['name','siteUrl','currency','contactEmail','paypalBusiness','description','heroEyebrow','heroTitle','heroLead','storyBody1','shippingPolicy','returnPolicy'];
+
+    async function loadSettings() {
+      const { data, error } = await sb.from('store_settings').select('settings').eq('id', 1).maybeSingle();
+      if (error) { $('settingsMsg').textContent = 'Could not load settings: ' + error.message; return; }
+      const s = (data && data.settings) || {};
+      SETTING_FIELDS.forEach((k) => { const el = $('s_' + k); if (el) el.value = s[k] || ''; });
+      $('s_featured').value = Array.isArray(s.featured) ? s.featured.join(', ') : '';
+    }
+
+    $('settingsForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const settings = {};
+      SETTING_FIELDS.forEach((k) => { settings[k] = $('s_' + k).value.trim(); });
+      settings.featured = $('s_featured').value.split(',').map((s) => s.trim()).filter(Boolean);
+      $('settingsSave').disabled = true;
+      const { error } = await sb.from('store_settings').upsert({ id: 1, settings, updated_at: new Date().toISOString() });
+      $('settingsSave').disabled = false;
+      $('settingsMsg').classList.toggle('err', Boolean(error));
+      $('settingsMsg').textContent = error ? 'Save failed: ' + error.message : 'Settings saved. The store updates on the next visit.';
+    });
+
+    // ---------- Items ----------
+    function payload(imageUrl) {
+      return {
+        sku: $('sku').value.trim(),
+        title: $('title').value.trim(),
+        price: Number($('price').value),
+        quantity: Number($('quantity').value),
+        condition: $('condition').value,
+        platform: $('platform').value,
+        description: $('description').value.trim(),
+        image_url: imageUrl || null,
+        source_url: $('source_url').value.trim() || null,
+        stripe_link: $('stripe_link').value.trim() || null,
+        published: $('published').value === 'true',
+        updated_at: new Date().toISOString()
+      };
+    }
+
+    function resetForm() {
+      $('productForm').reset();
+      $('editId').value = '';
+      $('formTitle').textContent = 'Add an item';
+      $('saveBtn').textContent = 'Add item';
+      $('formMsg').textContent = '';
+      $('formMsg').classList.remove('err');
+    }
+    $('resetBtn').addEventListener('click', resetForm);
+
+    async function uploadPhoto() {
+      const file = $('imageFile').files[0];
+      if (!file) return $('image_url').value.trim() || null;
+      const safeName = $('sku').value.trim().replace(/[^a-z0-9-_]/gi, '-') || 'item';
+      const path = safeName + '-' + Date.now() + '.' + (file.name.split('.').pop() || 'jpg').toLowerCase();
+      const { error } = await sb.storage.from(BUCKET).upload(path, file, { cacheControl: '3600', upsert: false });
+      if (error) throw error;
+      return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+    }
+
+    $('productForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = $('editId').value;
+      $('saveBtn').disabled = true;
+      $('formMsg').classList.remove('err');
+      $('formMsg').textContent = 'Saving...';
+      try {
+        const imageUrl = await uploadPhoto();
+        const result = id
+          ? await sb.from('products').update(payload(imageUrl)).eq('id', id)
+          : await sb.from('products').insert(payload(imageUrl));
+        if (result.error) throw result.error;
+        $('formMsg').textContent = id ? 'Item updated.' : 'Item added.';
+        resetForm();
+        loadRows();
+      } catch (err) {
+        $('formMsg').classList.add('err');
+        $('formMsg').textContent = 'Error: ' + err.message;
+      } finally {
+        $('saveBtn').disabled = false;
+      }
+    });
+
+    async function loadRows() {
+      const { data, error } = await sb.from('products').select('*').order('created_at', { ascending: false });
+      const tbody = $('rows');
+      tbody.replaceChildren();
+      if (error) { $('formMsg').textContent = 'Could not load items: ' + error.message; return; }
+      data.forEach((row) => {
+        const tr = document.createElement('tr');
+        const pic = document.createElement('td');
+        if (row.image_url) {
+          const img = document.createElement('img'); img.className = 'thumb'; img.src = row.image_url; img.alt = '';
+          pic.appendChild(img);
+        }
+        tr.appendChild(pic);
+        [row.sku, row.title, '$' + Number(row.price).toFixed(2), row.quantity, row.published ? 'Yes' : 'No'].forEach((v) => {
+          const td = document.createElement('td'); td.textContent = v; tr.appendChild(td);
+        });
+        const actions = document.createElement('td');
+        const edit = Object.assign(document.createElement('button'), { className: 'ghost', textContent: 'Edit', type: 'button' });
+        edit.addEventListener('click', () => fillForm(row));
+        const del = Object.assign(document.createElement('button'), { className: 'danger', textContent: 'Delete', type: 'button' });
+        del.addEventListener('click', () => removeRow(row));
+        actions.append(edit, del);
+        tr.appendChild(actions);
+        tbody.appendChild(tr);
+      });
+    }
+
+    function fillForm(row) {
+      $('editId').value = row.id;
+      $('sku').value = row.sku; $('title').value = row.title; $('price').value = row.price;
+      $('quantity').value = row.quantity; $('condition').value = row.condition || 'New';
+      $('platform').value = row.platform || 'Other'; $('image_url').value = row.image_url || '';
+      $('source_url').value = row.source_url || ''; $('stripe_link').value = row.stripe_link || '';
+      $('published').value = String(row.published); $('description').value = row.description || '';
+      $('imageFile').value = '';
+      $('formTitle').textContent = 'Edit ' + row.sku;
+      $('saveBtn').textContent = 'Save changes';
+      $('formMsg').textContent = '';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function removeRow(row) {
+      if (!confirm('Delete ' + row.sku + '? This cannot be undone.')) return;
+      const { error } = await sb.from('products').delete().eq('id', row.id);
+      if (error) { $('formMsg').textContent = 'Delete failed: ' + error.message; return; }
+      loadRows();
+    }
+
+    sb.auth.onAuthStateChange((event) => { if (event === 'SIGNED_OUT') show('login'); });
+    enterIfAdmin();
+  </script>
 </body>
 </html>

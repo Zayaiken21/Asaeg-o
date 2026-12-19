@@ -15,65 +15,45 @@
   <meta name="twitter:card" content="summary">
   <meta name="theme-color" content="#0b1f3a">
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="dns-prefetch" href="https://www.paypal.com">
   <link rel="dns-prefetch" href="https://checkout.stripe.com">
   <style>
     :root {
-      --navy: #0b1f3a;
-      --navy-deep: #061229;
-      --blue: #1d4f91;
-      --blue-mid: #2563eb;
-      --sky: #3b82f6;
-      --cyan: #67e8f9;
-      --ink: #0f172a;
-      --ink-soft: #475569;
-      --paper: #f5f8fd;
-      --card: #ffffff;
-      --line: #dbe6f5;
-      --ok: #047857;
-      --warn: #92400e;
-      --bad: #991b1b;
-      --radius: 16px;
+      --navy: #0b1f3a; --navy-deep: #061229; --blue: #1d4f91; --blue-mid: #2563eb; --sky: #3b82f6; --cyan: #67e8f9;
+      --ink: #0f172a; --ink-soft: #475569; --paper: #f5f8fd; --card: #ffffff; --line: #dbe6f5;
+      --ok: #047857; --warn: #92400e; --bad: #991b1b; --radius: 16px;
       --shadow: 0 1px 2px rgba(15,23,42,.06), 0 8px 24px rgba(15,23,42,.08);
       --shadow-hover: 0 2px 4px rgba(15,23,42,.08), 0 16px 40px rgba(37,99,235,.18);
     }
     *, *::before, *::after { box-sizing: border-box; }
     * { margin: 0; padding: 0; }
     html { scroll-behavior: smooth; }
-    body {
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      color: var(--ink); background: var(--paper); line-height: 1.5; -webkit-font-smoothing: antialiased;
-    }
+    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: var(--ink); background: var(--paper); line-height: 1.5; -webkit-font-smoothing: antialiased; }
     img { max-width: 100%; display: block; }
     a { color: var(--blue-mid); }
     svg.i { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     .wrap { width: min(1160px, calc(100% - 2.5rem)); margin-inline: auto; }
+    :focus-visible { outline: 3px solid rgba(37,99,235,.5); outline-offset: 2px; }
 
     /* Top bar */
     .topbar { position: sticky; top: 0; z-index: 20; background: var(--navy); color: #fff; box-shadow: 0 2px 12px rgba(2,8,23,.25); }
     .topbar .wrap { display: flex; align-items: center; gap: 1rem; min-height: 64px; }
     .brand { font-weight: 900; font-size: 1.15rem; text-decoration: none; color: #fff; }
     .brand span { color: var(--cyan); }
-    .topbar nav { margin-left: auto; display: flex; gap: 1.25rem; }
+    .topbar nav { margin-left: auto; display: flex; gap: 1.25rem; align-items: center; }
     .topbar nav a { color: #dbeafe; text-decoration: none; font-weight: 600; font-size: .95rem; }
     .topbar nav a:hover { color: #fff; text-decoration: underline; }
+    .acct { font: inherit; font-weight: 700; font-size: .92rem; color: #fff; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.4); border-radius: 10px; padding: .45rem .9rem; cursor: pointer; min-height: 40px; }
+    .acct:hover { background: rgba(255,255,255,.2); }
     .skip { position: absolute; left: -999px; }
     .skip:focus { left: 1rem; top: 1rem; background: #fff; color: var(--ink); padding: .5rem 1rem; border-radius: 8px; z-index: 50; }
-    :focus-visible { outline: 3px solid rgba(37,99,235,.5); outline-offset: 2px; }
 
     /* Hero */
-    .hero {
-      position: relative; overflow: hidden; color: #fff; padding: 3.25rem 0 4.5rem;
-      background: radial-gradient(60% 80% at 85% 0%, rgba(103,232,249,.3), transparent 60%),
-                  linear-gradient(120deg, var(--navy-deep), var(--navy) 40%, var(--blue) 75%, var(--sky));
-    }
+    .hero { position: relative; overflow: hidden; color: #fff; padding: 3.25rem 0 4.5rem; background: radial-gradient(60% 80% at 85% 0%, rgba(103,232,249,.3), transparent 60%), linear-gradient(120deg, var(--navy-deep), var(--navy) 40%, var(--blue) 75%, var(--sky)); }
     .hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 48px; background: var(--paper); clip-path: polygon(0 100%, 100% 0, 100% 100%); }
     .hero .wrap { position: relative; z-index: 1; }
-    .orb { position: absolute; border-radius: 50%; pointer-events: none; filter: blur(30px); opacity: .5;
-      background: radial-gradient(circle at 30% 30%, #a5f3fc, rgba(59,130,246,.4) 60%, transparent 70%);
-      animation: floatOrb 16s ease-in-out infinite; }
+    .orb { position: absolute; border-radius: 50%; pointer-events: none; filter: blur(30px); opacity: .5; background: radial-gradient(circle at 30% 30%, #a5f3fc, rgba(59,130,246,.4) 60%, transparent 70%); animation: floatOrb 16s ease-in-out infinite; }
     .orb.o1 { width: 280px; height: 280px; right: -60px; top: -80px; }
     .orb.o2 { width: 200px; height: 200px; left: -70px; bottom: 40px; animation-duration: 20s; animation-delay: -6s; }
     @keyframes floatOrb { 0%,100% { transform: translate3d(0,0,0) scale(1); } 50% { transform: translate3d(18px,-22px,0) scale(1.06); } }
@@ -87,19 +67,15 @@
     .btn-ghost { color: #fff; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.45); }
     .btn-ghost:hover { background: rgba(255,255,255,.2); }
 
-    /* Trust badges (used in several places) */
+    /* Trust badges */
     .badges { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); list-style: none; }
-    .badge {
-      display: flex; gap: .75rem; align-items: center; padding: .9rem 1rem; border-radius: 14px;
-      background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow); font-size: .93rem; font-weight: 700; color: var(--ink);
-    }
+    .badge { display: flex; gap: .75rem; align-items: center; padding: .9rem 1rem; border-radius: 14px; background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow); font-size: .93rem; font-weight: 700; color: var(--ink); }
     .badge .ico { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; color: var(--blue-mid); background: #eaf2ff; flex: none; }
     .badge small { display: block; font-weight: 500; color: var(--ink-soft); font-size: .84rem; }
     .hero .badges { margin-top: 2rem; }
     .hero .badge { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.22); box-shadow: none; color: #fff; }
     .hero .badge .ico { background: rgba(255,255,255,.15); color: var(--cyan); }
     .hero .badge small { color: #dbeafe; }
-    .strip { margin: 2rem 0 0; }
 
     /* Story */
     .story { display: grid; gap: 1.25rem; grid-template-columns: 1.2fr .8fr; margin-top: -2.2rem; position: relative; z-index: 2; }
@@ -109,13 +85,11 @@
     .story-card p { color: var(--ink-soft); }
     .stack { display: grid; gap: .75rem; align-content: start; }
 
-    /* Section headings */
     h2.section { font-size: 1.5rem; font-weight: 850; }
     .section-head { display: flex; align-items: end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin: 2.8rem 0 1rem; }
     .section-head p { color: var(--ink-soft); font-size: .95rem; }
 
     /* Featured rail */
-    .rail-wrap { position: relative; }
     .arrows { display: flex; gap: .5rem; }
     .arrow { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: #fff; cursor: pointer; color: var(--ink); box-shadow: var(--shadow); font-size: 1.1rem; display: grid; place-items: center; }
     .arrow:hover { background: #eff6ff; }
@@ -130,6 +104,8 @@
     .chip-btn { font: inherit; font-weight: 700; font-size: .9rem; cursor: pointer; min-height: 40px; padding: .4rem .9rem; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--ink); }
     .chip-btn[aria-pressed="true"] { background: var(--blue-mid); border-color: var(--blue-mid); color: #fff; }
     .count { color: var(--ink-soft); font-weight: 600; font-size: .92rem; margin-bottom: .9rem; }
+    .more-wrap { display: flex; justify-content: center; margin-top: 1.5rem; }
+    .more { min-width: 200px; padding: .7rem 1.2rem; }
 
     /* Product cards */
     .grid { display: grid; gap: 1.2rem; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); list-style: none; }
@@ -152,13 +128,11 @@
     .buy:disabled { background: #cbd5e1; color: #334155; box-shadow: none; cursor: not-allowed; transform: none; filter: none; }
     .view { font-size: .86rem; text-align: center; font-weight: 700; }
     .empty { grid-column: 1 / -1; text-align: center; padding: 2.5rem 1rem; background: #fff; border: 1px dashed #b8cbe6; border-radius: var(--radius); color: var(--ink-soft); font-weight: 600; }
-    .more-wrap { display: flex; justify-content: center; margin-top: 1.5rem; }
-    .more { min-width: 200px; padding: .7rem 1.2rem; }
     .reveal { opacity: 0; transform: translateY(12px); transition: opacity .5s ease, transform .5s ease; }
     .reveal.in { opacity: 1; transform: none; }
 
     /* How it works + FAQ */
-    .steps { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); list-style: none; counter-reset: step; }
+    .steps { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); list-style: none; }
     .steps li { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 1.2rem; box-shadow: var(--shadow); }
     .steps .n { width: 34px; height: 34px; border-radius: 50%; background: var(--blue-mid); color: #fff; font-weight: 900; display: grid; place-items: center; margin-bottom: .6rem; }
     .steps h3 { font-size: 1rem; margin-bottom: .25rem; }
@@ -177,11 +151,8 @@
     footer a { color: #fff; }
     .copy { color: #94a3b8; font-size: .85rem; }
 
-    /* Checkout dialog: centered, wide, two columns */
-    dialog {
-      margin: auto; position: fixed; inset: 0; width: min(880px, calc(100% - 2rem)); height: fit-content; max-height: calc(100vh - 2rem); overflow: auto;
-      border: 0; border-radius: 20px; padding: 0; color: var(--ink); background: #fff; box-shadow: 0 30px 80px rgba(2,8,23,.4);
-    }
+    /* Dialogs */
+    dialog { margin: auto; position: fixed; inset: 0; width: min(880px, calc(100% - 2rem)); height: fit-content; max-height: calc(100vh - 2rem); overflow: auto; border: 0; border-radius: 20px; padding: 0; color: var(--ink); background: #fff; box-shadow: 0 30px 80px rgba(2,8,23,.4); }
     dialog::backdrop { background: rgba(2,8,23,.6); }
     .pay { display: grid; grid-template-columns: 1fr 1.1fr; }
     @media (max-width: 760px) { .pay { grid-template-columns: 1fr; } }
@@ -218,6 +189,17 @@
     .pay-secure { display: flex; gap: .5rem; align-items: center; justify-content: center; font-size: .82rem; color: var(--ink-soft); margin-top: .4rem; }
     .pay-secure svg.i { width: 16px; height: 16px; color: var(--ok); }
 
+    .acct-box { padding: 1.8rem; max-width: 440px; margin: 0 auto; }
+    .acct-box h2 { font-size: 1.3rem; margin-bottom: .3rem; }
+    .acct-box .lead { color: var(--ink-soft); font-size: .93rem; margin-bottom: 1rem; }
+    .acct-box label { display: block; font-weight: 700; font-size: .9rem; margin: .7rem 0 .3rem; }
+    .acct-box input { width: 100%; font: inherit; padding: .7rem .9rem; border-radius: 10px; border: 1px solid var(--line); }
+    .btn-blue { width: 100%; margin-top: 1rem; font: inherit; font-weight: 850; min-height: 50px; border: 0; border-radius: 12px; color: #fff; cursor: pointer; background: linear-gradient(90deg, var(--blue), var(--blue-mid)); }
+    .btn-blue:disabled { background: #cbd5e1; color: #334155; cursor: not-allowed; }
+    .link-btn { font: inherit; font-weight: 700; background: none; border: 0; color: var(--blue-mid); cursor: pointer; padding: .5rem 0; margin-top: .5rem; }
+    .form-msg { margin-top: .7rem; font-size: .9rem; color: var(--ink-soft); min-height: 1.2em; }
+    .form-msg.err { color: var(--bad); }
+
     @media (max-width: 640px) {
       .topbar nav a.hide-sm { display: none; }
       .hero { padding: 2.5rem 0 3.5rem; }
@@ -232,11 +214,12 @@
 
   <header class="topbar">
     <div class="wrap">
-      <a class="brand" href="#top">Asaeg-o<span> Store</span></a>
+      <a class="brand" href="#top" id="brand">Asaeg-o<span> Store</span></a>
       <nav aria-label="Main">
         <a href="#shop">Shop</a>
         <a class="hide-sm" href="#how">How it works</a>
         <a class="hide-sm" href="#faq">FAQ</a>
+        <button class="acct" type="button" id="acctBtn">Sign in</button>
       </nav>
     </div>
   </header>
@@ -372,7 +355,7 @@
       </ul>
       <div class="foot-row">
         <div>
-          <strong style="color:#fff">Asaeg-o Store</strong>
+          <strong style="color:#fff" id="footName">Asaeg-o Store</strong>
           <div class="copy" id="copyright">Used and new items.</div>
         </div>
         <div style="display:flex;gap:1.2rem;flex-wrap:wrap">
@@ -384,6 +367,7 @@
     </div>
   </footer>
 
+  <!-- Checkout -->
   <dialog id="checkout" aria-labelledby="checkoutTitle">
     <div class="pay">
       <div class="pay-left">
@@ -407,7 +391,6 @@
           <div><svg class="i" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Card and PayPal details are entered only on the provider's site.</span></div>
         </div>
       </div>
-
       <form method="dialog" class="pay-right" id="checkoutForm">
         <button class="close" type="button" id="closeBtn" aria-label="Close">&times;</button>
         <h2>Choose how to pay</h2>
@@ -426,13 +409,41 @@
     </div>
   </dialog>
 
+  <!-- Account: sign in or create an account -->
+  <dialog id="account" aria-labelledby="accountTitle">
+    <div class="acct-box">
+      <div id="signedOut">
+        <h2 id="accountTitle">Sign in or create an account</h2>
+        <p class="lead" id="authLead">Sign in to keep track of your details.</p>
+        <form id="authForm">
+          <label for="authEmail">Email</label>
+          <input id="authEmail" type="email" required autocomplete="email">
+          <label for="authPassword">Password</label>
+          <input id="authPassword" type="password" required minlength="8" autocomplete="current-password">
+          <button class="btn-blue" type="submit" id="authSubmit">Sign in</button>
+        </form>
+        <div class="form-msg" id="authMsg" role="status"></div>
+        <button class="link-btn" type="button" id="authToggle">New here? Create an account</button>
+        <button class="link-btn" type="button" id="authClose">Close</button>
+      </div>
+      <div id="signedIn" hidden>
+        <h2>Your account</h2>
+        <p class="lead" id="whoEmail"></p>
+        <button class="btn-blue" type="button" id="signOut">Sign out</button>
+        <button class="link-btn" type="button" id="signedInClose">Close</button>
+      </div>
+    </div>
+  </dialog>
+
   <script>
-    // Public, read-only Supabase key (safe to publish). Replace with your project values.
+    // Public Supabase values (safe to publish). Replace with your project's URL and anon key.
     const SUPABASE_URL = 'https://YOUR-PROJECT.supabase.co';
     const SUPABASE_ANON_KEY = 'YOUR-ANON-PUBLIC-KEY';
+    const SUPABASE_CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
 
-    const state = { store: {}, products: [], selected: null, condition: 'all', platform: 'all' };
+    const state = { store: {}, products: [], selected: null, condition: 'all', platform: 'all', authMode: 'signin' };
     const $ = (id) => document.getElementById(id);
+    let client = null;
 
     const money = (n) => new Intl.NumberFormat('en-US', { style: 'currency', currency: state.store.currency || 'USD' }).format(Number(n) || 0);
     const platformLabel = (p) => (p === 'Facebook' ? 'Facebook Marketplace' : p) || 'Other';
@@ -448,6 +459,48 @@
       return [...new Set(state.products.map((p) => p[key]).filter(Boolean))];
     }
 
+    // ---------- Supabase ----------
+    function loadScript(src) {
+      return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = src; s.async = true; s.onload = resolve; s.onerror = reject;
+        document.head.appendChild(s);
+      });
+    }
+
+    async function getClient() {
+      if (client) return client;
+      if (SUPABASE_URL.includes('YOUR-PROJECT')) return null;
+      if (!window.supabase) await loadScript(SUPABASE_CDN);
+      client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      return client;
+    }
+
+    function mapRow(row) {
+      return {
+        id: row.sku, title: row.title, price: Number(row.price), quantity: row.quantity,
+        condition: row.condition, platform: row.platform, description: row.description,
+        image: row.image_url, sourceUrl: row.source_url, stripeLink: row.stripe_link
+      };
+    }
+
+    // Everything the store shows comes from Supabase. Nothing is read from GitHub.
+    async function loadStore() {
+      const c = await getClient();
+      if (!c) return null;
+      const [settings, products] = await Promise.all([
+        c.from('store_settings').select('settings').eq('id', 1).maybeSingle(),
+        c.from('products').select('*').eq('published', true).order('created_at', { ascending: false })
+      ]);
+      if (settings.error) throw settings.error;
+      if (products.error) throw products.error;
+      return {
+        store: (settings.data && settings.data.settings) || {},
+        products: products.data.map(mapRow)
+      };
+    }
+
+    // ---------- Rendering ----------
     function buildFilters() {
       const cond = $('conditionFilter');
       const plat = $('platformFilter');
@@ -553,7 +606,7 @@
       revealObserver.observe(el);
     }
 
-    // Items are drawn in small batches so the page stays light, even with a large catalog.
+    // Items are drawn in small batches so the page stays light.
     const PAGE_SIZE = 24;
     let current = [];
     let shown = 0;
@@ -637,6 +690,7 @@
       $('railNext').addEventListener('click', () => rail.scrollBy({ left: step(), behavior: 'smooth' }));
     }
 
+    // ---------- Checkout ----------
     function paypalUrl(item) {
       const params = new URLSearchParams({
         cmd: '_xclick',
@@ -686,12 +740,8 @@
         input.disabled = !o.ok;
         input.checked = Boolean(first && first.value === o.value);
         input.addEventListener('change', updateNext);
-        const mt = document.createElement('span');
-        mt.className = 'mt';
-        mt.textContent = o.title;
-        const md = document.createElement('span');
-        md.className = 'md';
-        md.textContent = o.ok ? o.desc : o.off;
+        const mt = document.createElement('span'); mt.className = 'mt'; mt.textContent = o.title;
+        const md = document.createElement('span'); md.className = 'md'; md.textContent = o.ok ? o.desc : o.off;
         label.append(input, mt, md);
         opts.appendChild(label);
       });
@@ -703,8 +753,8 @@
     function updateNext() {
       const choice = document.querySelector('input[name="pay"]:checked');
       const note = $('nextNote');
-      if (!choice) { note.textContent = ''; return; }
       note.replaceChildren();
+      if (!choice) return;
       const strong = document.createElement('strong');
       strong.textContent = 'Next: ';
       note.appendChild(strong);
@@ -716,11 +766,93 @@
     $('continue').addEventListener('click', () => {
       const choice = document.querySelector('input[name="pay"]:checked');
       if (!choice || !state.selected) return;
-      const url = choice.value === 'stripe' ? state.selected.stripeLink : paypalUrl(state.selected);
-      window.location.href = url;
+      window.location.href = choice.value === 'stripe' ? state.selected.stripeLink : paypalUrl(state.selected);
     });
     $('cancel').addEventListener('click', () => $('checkout').close());
     $('closeBtn').addEventListener('click', () => $('checkout').close());
+
+    // ---------- Customer accounts ----------
+    function showAuthMode(mode) {
+      state.authMode = mode;
+      const create = mode === 'create';
+      $('accountTitle').textContent = create ? 'Create your account' : 'Sign in to your account';
+      $('authLead').textContent = create ? 'Use an email and a password of at least 8 characters.' : 'Sign in to keep track of your details.';
+      $('authSubmit').textContent = create ? 'Create account' : 'Sign in';
+      $('authPassword').autocomplete = create ? 'new-password' : 'current-password';
+      $('authToggle').textContent = create ? 'Already have an account? Sign in' : 'New here? Create an account';
+      $('authMsg').textContent = '';
+      $('authMsg').classList.remove('err');
+    }
+
+    async function openAccount() {
+      const c = await getClient().catch(() => null);
+      if (!c) {
+        $('acctBtn').textContent = 'Setup needed';
+        return;
+      }
+      const { data } = await c.auth.getSession();
+      const signed = data.session && data.session.user;
+      $('signedOut').hidden = Boolean(signed);
+      $('signedIn').hidden = !signed;
+      if (signed) $('whoEmail').textContent = 'Signed in as ' + signed.email;
+      else showAuthMode('signin');
+      $('account').showModal();
+    }
+
+    async function setupAccount() {
+      const c = await getClient().catch(() => null);
+      if (!c) return;
+      const { data } = await c.auth.getSession();
+      if (data.session) $('acctBtn').textContent = 'My account';
+      c.auth.onAuthStateChange((_event, session) => {
+        $('acctBtn').textContent = session ? 'My account' : 'Sign in';
+      });
+    }
+
+    $('acctBtn').addEventListener('click', openAccount);
+    $('authToggle').addEventListener('click', () => showAuthMode(state.authMode === 'create' ? 'signin' : 'create'));
+    $('authClose').addEventListener('click', () => $('account').close());
+    $('signedInClose').addEventListener('click', () => $('account').close());
+
+    $('authForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const c = await getClient();
+      if (!c) return;
+      const email = $('authEmail').value.trim();
+      const password = $('authPassword').value;
+      const msg = $('authMsg');
+      msg.classList.remove('err');
+      msg.textContent = state.authMode === 'create' ? 'Creating your account...' : 'Signing in...';
+      $('authSubmit').disabled = true;
+      try {
+        if (state.authMode === 'create') {
+          const { data, error } = await c.auth.signUp({ email, password, options: { emailRedirectTo: location.href } });
+          if (error) throw error;
+          msg.textContent = data.session
+            ? 'Your account is ready.'
+            : 'Check your email to confirm your account, then sign in.';
+          if (data.session) setTimeout(() => $('account').close(), 900);
+        } else {
+          const { error } = await c.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          $('account').close();
+        }
+      } catch (err) {
+        msg.classList.add('err');
+        msg.textContent = (err && err.message) ? err.message : 'Something went wrong. Please try again.';
+      } finally {
+        $('authPassword').value = '';
+        $('authSubmit').disabled = false;
+      }
+    });
+
+    $('signOut').addEventListener('click', async () => {
+      const c = await getClient();
+      if (c) await c.auth.signOut();
+      $('account').close();
+    });
+
+    // ---------- Text, SEO and FAQ ----------
     let searchTimer = null;
     $('q').addEventListener('input', () => {
       clearTimeout(searchTimer);
@@ -741,10 +873,8 @@
       list.replaceChildren();
       items.forEach(([q, a]) => {
         const d = document.createElement('details');
-        const sm = document.createElement('summary');
-        sm.textContent = q;
-        const p = document.createElement('p');
-        p.textContent = a;
+        const sm = document.createElement('summary'); sm.textContent = q;
+        const p = document.createElement('p'); p.textContent = a;
         d.append(sm, p);
         list.appendChild(d);
       });
@@ -757,27 +887,30 @@
       set('heroLead', s.heroLead);
       set('heroEyebrow', s.heroEyebrow);
       set('storyBody1', s.storyBody1);
-      set('shipNote', s.shippingPolicy ? s.shippingPolicy : '');
+      set('footName', s.name);
+      set('shipNote', s.shippingPolicy);
       if (s.contactEmail) {
         $('footContact').textContent = s.contactEmail;
       } else {
         $('contactBadge').remove();
       }
       $('copyright').textContent = '\u00A9 ' + new Date().getFullYear() + ' ' + (s.name || 'Asaeg-o Store') + '. Used and new items.';
+      if (s.name) document.title = s.name + ' | Used and new items';
     }
 
     function injectJsonLd() {
       const s = state.store;
+      const siteUrl = s.siteUrl || location.href;
       const data = {
         '@context': 'https://schema.org',
         '@graph': [
-          { '@type': 'Organization', name: s.name, url: s.siteUrl, description: s.description, email: s.contactEmail || undefined },
-          { '@type': 'WebSite', name: s.name, url: s.siteUrl },
+          { '@type': 'Organization', name: s.name || 'Asaeg-o Store', url: siteUrl, description: s.description || undefined, email: s.contactEmail || undefined },
+          { '@type': 'WebSite', name: s.name || 'Asaeg-o Store', url: siteUrl },
           { '@type': 'BreadcrumbList', itemListElement: [
-              { '@type': 'ListItem', position: 1, name: 'Home', item: s.siteUrl },
-              { '@type': 'ListItem', position: 2, name: 'Shop', item: s.siteUrl + '#shop' }
+              { '@type': 'ListItem', position: 1, name: 'Home', item: siteUrl },
+              { '@type': 'ListItem', position: 2, name: 'Shop', item: siteUrl + '#shop' }
             ] },
-          { '@type': 'ItemList', name: s.name + ' items', numberOfItems: state.products.length,
+          { '@type': 'ItemList', name: (s.name || 'Asaeg-o Store') + ' items', numberOfItems: state.products.length,
             itemListElement: state.products.map((p, i) => ({
               '@type': 'ListItem', position: i + 1,
               item: {
@@ -785,10 +918,10 @@
                 image: p.image || undefined,
                 brand: p.platform ? { '@type': 'Brand', name: platformLabel(p.platform) } : undefined,
                 offers: {
-                  '@type': 'Offer', price: Number(p.price).toFixed(2), priceCurrency: s.currency,
+                  '@type': 'Offer', price: Number(p.price).toFixed(2), priceCurrency: s.currency || 'USD',
                   availability: p.quantity > 0 ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut',
                   itemCondition: p.condition === 'New' ? 'https://schema.org/NewCondition' : 'https://schema.org/UsedCondition',
-                  url: s.siteUrl + '#shop'
+                  url: siteUrl + '#shop'
                 }
               }
             })) }
@@ -800,44 +933,27 @@
       document.head.appendChild(el);
     }
 
-    // The Supabase library is only downloaded when it is actually configured.
-    function loadScript(src) {
-      return new Promise((resolve, reject) => {
-        const s = document.createElement('script');
-        s.src = src;
-        s.async = true;
-        s.onload = resolve;
-        s.onerror = reject;
-        document.head.appendChild(s);
-      });
+    function showMessage(text) {
+      const grid = $('grid');
+      grid.replaceChildren();
+      const li = document.createElement('li');
+      li.className = 'empty';
+      li.textContent = text;
+      grid.appendChild(li);
+      $('count').textContent = '';
     }
 
-    async function loadFromSupabase() {
-      if (SUPABASE_URL.includes('YOUR-PROJECT')) return null;
-      if (!window.supabase) await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2');
-      const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-      const { data, error } = await client
-        .from('products')
-        .select('*')
-        .eq('published', true)
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      return data.map((row) => ({
-        id: row.sku, title: row.title, price: Number(row.price), quantity: row.quantity,
-        condition: row.condition, platform: row.platform, description: row.description,
-        image: row.image_url, sourceUrl: row.source_url, stripeLink: row.stripe_link
-      }));
-    }
-
+    // ---------- Start ----------
     async function init() {
       try {
-        let products = null;
-        try { products = await loadFromSupabase(); } catch (e) { products = null; }
-        const res = await fetch('products.json', { cache: 'no-cache' });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const data = await res.json();
-        state.store = data.store || {};
-        state.products = products || (Array.isArray(data.products) ? data.products : []);
+        const loaded = await loadStore();
+        if (!loaded) {
+          showMessage('The store is being set up. Please check back soon.');
+          renderFaq();
+          return;
+        }
+        state.store = loaded.store;
+        state.products = loaded.products;
         renderStoreText();
         buildFilters();
         renderFaq();
@@ -846,14 +962,9 @@
         setupLoadMore();
         injectJsonLd();
         render();
+        setupAccount();
       } catch (err) {
-        const grid = $('grid');
-        grid.replaceChildren();
-        const li = document.createElement('li');
-        li.className = 'empty';
-        li.textContent = 'Items could not be loaded. Please refresh the page.';
-        grid.appendChild(li);
-        $('count').textContent = '';
+        showMessage('Items could not be loaded. Please refresh the page.');
       }
     }
     init();
