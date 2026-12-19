@@ -5,6 +5,7 @@
     "currency": "USD",
     "paypalBusiness": "",
     "description": "Quality items from our eBay and Facebook Marketplace listings, all in one place.",
+    "contactEmail": "",
     "shippingPolicy": "",
     "returnPolicy": "",
     "featured": ["AS-001", "AS-002"],
