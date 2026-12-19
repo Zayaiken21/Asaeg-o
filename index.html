@@ -10,11 +10,13 @@
       --blue-900: #0b1f3a;
       --blue-700: #1d4f91;
       --blue-500: #3b82f6;
-      --blue-400: #60a5fa;
       --blue-300: #93c5fd;
       --cyan-300: #67e8f9;
-      --text: #f1f5ff;
-      --muted: #b6c8e6;
+      --text: #ffffff;
+      --muted: #dbeafe;
+      --good: #6ee7b7;
+      --warn: #fde68a;
+      --bad: #fca5a5;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -22,7 +24,7 @@
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       color: var(--text);
       min-height: 100vh;
-      padding: 2rem 1.25rem;
+      padding: 0 1.25rem 2rem;
       position: relative;
       overflow-x: hidden;
       background: var(--blue-950);
@@ -37,10 +39,8 @@
       background: linear-gradient(120deg, var(--blue-950), var(--blue-900), var(--blue-700), var(--blue-500), var(--cyan-300), var(--blue-700), var(--blue-950));
       background-size: 300% 300%;
       animation: flow 18s ease-in-out infinite;
-      filter: saturate(1.15);
     }
-
-    /* Resin blobs drifting through the background */
+    /* Resin blobs */
     body::after {
       content: "";
       position: fixed;
@@ -67,39 +67,84 @@
       100% { transform: translate3d(-2%, 3%, 0) scale(0.97); }
     }
     @keyframes glowPulse {
-      0%, 100% { opacity: 0.55; }
+      0%, 100% { opacity: 0.8; }
       50%      { opacity: 1; }
     }
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
+    @keyframes spin { to { transform: rotate(360deg); } }
     @keyframes sheen {
       0%   { transform: translateX(-120%) skewX(-18deg); }
-      60%, 100% { transform: translateX(220%) skewX(-18deg); }
+      60%, 100% { transform: translateX(260%) skewX(-18deg); }
+    }
+    @keyframes grow {
+      from { width: 0; }
     }
 
-    header, .grid, footer { position: relative; max-width: 1100px; margin-left: auto; margin-right: auto; }
-    header { margin-bottom: 2rem; }
-    header h1 {
-      font-size: 2.2rem;
-      font-weight: 800;
-      background: linear-gradient(90deg, #ffffff, var(--cyan-300), var(--blue-300), #ffffff);
-      background-size: 250% 100%;
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-      animation: flow 8s linear infinite;
-      text-shadow: 0 0 30px rgba(96, 165, 250, 0.35);
+    /* ---------- Hero with angled gradient cut ---------- */
+    .hero {
+      position: relative;
+      margin: 0 -1.25rem 2.25rem;
+      padding: 3.2rem 1.75rem 4.2rem;
+      clip-path: polygon(0 0, 100% 0, 100% 80%, 0 100%);
+      background: linear-gradient(115deg, rgba(6, 18, 41, 0.92), rgba(29, 79, 145, 0.85) 50%, rgba(59, 130, 246, 0.75));
+      box-shadow: 0 20px 60px rgba(2, 8, 23, 0.5);
     }
-    header p { color: var(--muted); margin-top: 0.35rem; }
+    .hero::before {
+      /* thin glowing cut line */
+      content: "";
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      height: 3px;
+      background: linear-gradient(90deg, transparent, var(--cyan-300), var(--blue-300), transparent);
+      transform: translateY(0);
+    }
+    .hero .inner {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+    .hero h1 {
+      font-size: clamp(2.2rem, 5vw, 3.2rem);
+      font-weight: 900;
+      letter-spacing: -0.01em;
+      color: #ffffff;
+      text-shadow: 0 2px 4px rgba(2, 8, 23, 0.6), 0 0 26px rgba(103, 232, 249, 0.55);
+    }
+    .hero .tagline {
+      margin-top: 0.5rem;
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: #f0f9ff;
+      text-shadow: 0 1px 3px rgba(2, 8, 23, 0.7);
+    }
+    .hero .meta {
+      margin-top: 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+    }
+    .chip {
+      display: inline-block;
+      padding: 0.35rem 0.8rem;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #ffffff;
+      background: linear-gradient(90deg, rgba(103, 232, 249, 0.35), rgba(59, 130, 246, 0.45));
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      text-shadow: 0 1px 2px rgba(2, 8, 23, 0.6);
+    }
+    .chip.good { background: linear-gradient(90deg, rgba(110, 231, 183, 0.35), rgba(16, 185, 129, 0.45)); }
+    .chip.warn { background: linear-gradient(90deg, rgba(253, 230, 138, 0.35), rgba(245, 158, 11, 0.45)); }
+    .chip.bad  { background: linear-gradient(90deg, rgba(252, 165, 165, 0.35), rgba(239, 68, 68, 0.45)); }
+
+    .wrap { max-width: 1100px; margin: 0 auto; }
 
     .grid {
       display: grid;
       gap: 1.4rem;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
     }
 
-    /* Resin card: glossy glass layer with a glowing, slowly rotating rim */
+    /* ---------- Resin cards ---------- */
     .card {
       position: relative;
       isolation: isolate;
@@ -126,8 +171,6 @@
         0 18px 50px rgba(2, 8, 23, 0.5),
         0 0 44px rgba(103, 232, 249, 0.40);
     }
-
-    /* Rotating glowing gradient rim */
     .card::before {
       content: "";
       position: absolute;
@@ -136,10 +179,9 @@
       border-radius: inherit;
       background: conic-gradient(from 0deg, transparent 0 40%, var(--cyan-300), var(--blue-500), transparent 75%);
       animation: spin 6s linear infinite;
-      opacity: 0.8;
+      opacity: 0.85;
       filter: blur(6px);
     }
-    /* Inner mask so only the rim glows */
     .card::after {
       content: "";
       position: absolute;
@@ -148,11 +190,9 @@
       border-radius: 17px;
       background:
         linear-gradient(160deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.03) 50%, rgba(147, 197, 253, 0.08)),
-        rgba(8, 24, 48, 0.82);
+        rgba(8, 24, 48, 0.88);
     }
-
-    /* Glossy sheen sweep across resin surface */
-    .card .sheen {
+    .sheen {
       position: absolute;
       top: 0; bottom: 0; left: 0;
       width: 45%;
@@ -161,32 +201,124 @@
       animation: sheen 7s ease-in-out infinite;
       pointer-events: none;
     }
-    .card > *:not(.sheen) { position: relative; z-index: 1; }
+    /* Angled gradient cut in each card corner */
+    .cut {
+      position: absolute;
+      top: 0; right: 0;
+      width: 90px; height: 34px;
+      z-index: 0;
+      background: linear-gradient(90deg, var(--blue-500), var(--cyan-300));
+      clip-path: polygon(30% 0, 100% 0, 100% 100%, 0 100%);
+      opacity: 0.9;
+    }
+    .card > *:not(.sheen):not(.cut) { position: relative; z-index: 1; }
 
     .card .label {
       color: var(--muted);
       font-size: 0.8rem;
+      font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.08em;
+      text-shadow: 0 1px 2px rgba(2, 8, 23, 0.7);
     }
     .card .value {
-      font-size: 2.1rem;
-      font-weight: 800;
+      font-size: 2.2rem;
+      font-weight: 900;
       margin-top: 0.45rem;
-      text-shadow: 0 0 18px rgba(96, 165, 250, 0.6);
+      color: #ffffff;
+      text-shadow: 0 2px 4px rgba(2, 8, 23, 0.7), 0 0 18px rgba(96, 165, 250, 0.7);
       animation: glowPulse 4s ease-in-out infinite;
     }
-    .card .note { color: var(--blue-300); font-size: 0.9rem; margin-top: 0.35rem; }
+    .card .note {
+      color: #e0f2fe;
+      font-size: 0.95rem;
+      font-weight: 500;
+      margin-top: 0.35rem;
+      text-shadow: 0 1px 2px rgba(2, 8, 23, 0.7);
+    }
+
+    /* Progress bars */
+    .bar {
+      margin-top: 0.9rem;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(2, 8, 23, 0.5);
+      overflow: hidden;
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.4);
+    }
+    .bar > span {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--blue-500), var(--cyan-300));
+      box-shadow: 0 0 12px rgba(103, 232, 249, 0.7);
+      animation: grow 1.6s ease-out;
+    }
+
+    /* Section titles with angled cut */
+    .section-title {
+      margin: 2.6rem 0 1rem;
+      display: inline-block;
+      font-size: 1.25rem;
+      font-weight: 800;
+      padding: 0.45rem 1.4rem 0.45rem 0.9rem;
+      color: #ffffff;
+      background: linear-gradient(90deg, var(--blue-700), var(--blue-500));
+      clip-path: polygon(0 0, 100% 0, 92% 100%, 0 100%);
+      text-shadow: 0 1px 3px rgba(2, 8, 23, 0.6);
+    }
 
     .wide { grid-column: span 2; }
-    @media (max-width: 640px) { .wide { grid-column: span 1; } }
+    @media (max-width: 720px) { .wide { grid-column: span 1; } }
+
+    /* Lists and tables */
+    ul.tasks { list-style: none; margin-top: 0.8rem; }
+    ul.tasks li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.65rem 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+      font-weight: 600;
+      color: #ffffff;
+      text-shadow: 0 1px 2px rgba(2, 8, 23, 0.6);
+    }
+    ul.tasks li:last-child { border-bottom: none; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 0.8rem;
+      font-size: 0.95rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 0.6rem 0.5rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+      font-weight: 500;
+    }
+    th {
+      color: var(--cyan-300);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-weight: 800;
+    }
+
+    /* Sparkline */
+    .spark { margin-top: 0.8rem; width: 100%; height: 70px; }
 
     footer {
-      margin-top: 2.75rem;
-      color: var(--muted);
-      font-size: 0.85rem;
+      margin-top: 3rem;
+      padding-top: 1.25rem;
+      border-top: 2px solid transparent;
+      border-image: linear-gradient(90deg, transparent, var(--cyan-300), transparent) 1;
+      color: #e0f2fe;
+      font-size: 0.9rem;
+      font-weight: 600;
       text-align: center;
-      text-shadow: 0 0 12px rgba(96, 165, 250, 0.5);
+      text-shadow: 0 1px 3px rgba(2, 8, 23, 0.7);
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -198,44 +330,110 @@
   </style>
 </head>
 <body>
-  <header>
-    <h1>Asaeg-o Dashboard</h1>
-    <p>Overview of your project at a glance.</p>
+  <header class="hero">
+    <div class="inner">
+      <h1>Asaeg-o Dashboard</h1>
+      <p class="tagline">Your project at a glance: status, progress, tasks and activity.</p>
+      <div class="meta">
+        <span class="chip good">Live on GitHub Pages</span>
+        <span class="chip">Blue resin theme</span>
+        <span class="chip warn">Data placeholders</span>
+      </div>
+    </div>
   </header>
 
-  <main class="grid">
-    <section class="card">
-      <span class="sheen"></span>
-      <div class="label">Status</div>
-      <div class="value">Live</div>
-      <div class="note">Hosted on GitHub Pages</div>
-    </section>
-    <section class="card">
-      <span class="sheen"></span>
-      <div class="label">Metric A</div>
-      <div class="value">--</div>
-      <div class="note">Replace with your data</div>
-    </section>
-    <section class="card">
-      <span class="sheen"></span>
-      <div class="label">Metric B</div>
-      <div class="value">--</div>
-      <div class="note">Replace with your data</div>
-    </section>
-    <section class="card wide">
-      <span class="sheen"></span>
-      <div class="label">Recent activity</div>
-      <div class="value">Nothing yet</div>
-      <div class="note">Activity feed placeholder</div>
-    </section>
-    <section class="card">
-      <span class="sheen"></span>
-      <div class="label">Tasks</div>
-      <div class="value">0</div>
-      <div class="note">Open items</div>
-    </section>
-  </main>
+  <div class="wrap">
+    <main class="grid">
+      <section class="card">
+        <span class="sheen"></span><span class="cut"></span>
+        <div class="label">Status</div>
+        <div class="value">Live</div>
+        <div class="note">Site is published and reachable</div>
+      </section>
 
-  <footer>Asaeg-o &middot; Blue resin gradient theme</footer>
+      <section class="card">
+        <span class="sheen"></span><span class="cut"></span>
+        <div class="label">Metric A</div>
+        <div class="value">--</div>
+        <div class="note">Replace with your data</div>
+        <div class="bar"><span style="width: 0%"></span></div>
+      </section>
+
+      <section class="card">
+        <span class="sheen"></span><span class="cut"></span>
+        <div class="label">Metric B</div>
+        <div class="value">--</div>
+        <div class="note">Replace with your data</div>
+        <div class="bar"><span style="width: 0%"></span></div>
+      </section>
+
+      <section class="card">
+        <span class="sheen"></span><span class="cut"></span>
+        <div class="label">Open tasks</div>
+        <div class="value">0</div>
+        <div class="note">Items waiting for action</div>
+        <ul class="tasks">
+          <li>Connect real data source <span class="chip warn">Todo</span></li>
+          <li>Set up custom domain <span class="chip">Optional</span></li>
+          <li>Add first milestone <span class="chip">Todo</span></li>
+        </ul>
+      </section>
+
+      <section class="card wide">
+        <span class="sheen"></span><span class="cut"></span>
+        <div class="label">Trend (sample data)</div>
+        <div class="value">Growth curve</div>
+        <svg class="spark" viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="lineGrad" x1="0" x2="1">
+              <stop offset="0" stop-color="#3b82f6"/>
+              <stop offset="1" stop-color="#67e8f9"/>
+            </linearGradient>
+            <linearGradient id="areaGrad" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="#67e8f9" stop-opacity="0.45"/>
+              <stop offset="1" stop-color="#67e8f9" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <path d="M0,58 L40,50 L80,54 L120,38 L160,42 L200,26 L240,30 L300,12 L300,70 L0,70 Z" fill="url(#areaGrad)"/>
+          <path d="M0,58 L40,50 L80,54 L120,38 L160,42 L200,26 L240,30 L300,12" fill="none" stroke="url(#lineGrad)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div class="note">Replace with a real series when you have data</div>
+      </section>
+
+      <section class="card wide">
+        <span class="sheen"></span><span class="cut"></span>
+        <div class="label">Recent activity</div>
+        <div class="value">Nothing yet</div>
+        <table>
+          <thead>
+            <tr><th>When</th><th>Event</th><th>Status</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Today</td><td>Dashboard created</td><td><span class="chip good">Done</span></td></tr>
+            <tr><td>Today</td><td>Resin theme applied</td><td><span class="chip good">Done</span></td></tr>
+            <tr><td>Next</td><td>Add live data</td><td><span class="chip warn">Pending</span></td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="card">
+        <span class="sheen"></span><span class="cut"></span>
+        <div class="label">Health</div>
+        <div class="value">Good</div>
+        <div class="note">Page loads with no errors</div>
+        <div class="bar"><span style="width: 92%"></span></div>
+      </section>
+
+      <section class="card">
+        <span class="sheen"></span><span class="cut"></span>
+        <div class="label">Setup progress</div>
+        <div class="value">40%</div>
+        <div class="note">Two of five steps complete</div>
+        <div class="bar"><span style="width: 40%"></span></div>
+      </section>
+    </main>
+
+    <footer>Asaeg-o &middot; Blue resin gradient dashboard</footer>
+  </div>
 </body>
 </html>
