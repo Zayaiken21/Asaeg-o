@@ -6,7 +6,16 @@
     "paypalBusiness": "",
     "description": "Quality items from our eBay and Facebook Marketplace listings, all in one place.",
     "shippingPolicy": "",
-    "returnPolicy": ""
+    "returnPolicy": "",
+    "featured": ["AS-001", "AS-002"],
+    "story": {
+      "heroEyebrow": "Welcome to the store",
+      "heroTitle": "Pre-loved and new finds, shared with care",
+      "heroLead": "Every item shows its condition, price and availability before you buy. Pay securely with Stripe or PayPal.",
+      "storyTitle": "Every item has a story",
+      "storyBody1": "We believe good things deserve a second home. Each piece here comes from our eBay and Facebook Marketplace listings, checked and described honestly so you can shop with confidence.",
+      "storyBody2": "Browse at your own pace. Take your time, compare prices, and reach out whenever you need a hand. We are glad you stopped by."
+    }
   },
   "products": [
     {
