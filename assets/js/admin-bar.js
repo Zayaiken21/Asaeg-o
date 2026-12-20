@@ -1,15 +1,15 @@
 /* =====================================================================
-   admin-bar.js: admin tools on the store, shown only to a signed-in admin
+   admin-bar.js: the admin's customer inbox on the store
    1. Settings
    2. Connection (loads Supabase if the page has not)
    3. Admin check and message loading
-   4. Top bar (dashboard links, sign out)
-   5. Customer inbox panel (slide between customers, read every message)
+   4. Help button and panel (bottom left, admins only)
+   5. Customer cards (slide between customers, read every message)
    6. Start-up
 
-   For admins the customer support widget is hidden (see body.is-admin in
-   site.css) and this inbox takes its place. Visitors and customers never
-   see anything here.
+   Only a signed-in admin sees the Help button. For admins the customer
+   support widget is hidden (body.is-admin in site.css). Visitors and
+   customers never see anything here.
    ===================================================================== */
 (function () {
   'use strict';
@@ -27,11 +27,11 @@
 
   var sb = null;
   var customers = [];
-  var track = null;
+  var launcher = null;
   var panel = null;
+  var track = null;
   var countLabel = null;
   var position = null;
-  var messagesButton = null;
 
   function configured() {
     var text = String(CONFIG.supabaseUrl || '') + String(CONFIG.supabaseAnonKey || '');
@@ -119,57 +119,39 @@
     if (!res.error) refresh();
   }
 
-  /* ---------- 4. Top bar ---------- */
-  function renderBar() {
-    var bar = document.getElementById('adminBar');
-    if (!bar) return;
-    bar.replaceChildren();
-
-    bar.appendChild(el('strong', 'admin-title', 'Admin'));
-    [
-      ['Dashboard', DASHBOARD],
-      ['Visitors', DASHBOARD + '#visitors'],
-      ['Items', DASHBOARD + '#items'],
-      ['Settings', DASHBOARD + '#settings']
-    ].forEach(function (pair) {
-      var a = el('a', '', pair[0]);
-      a.href = pair[1];
-      bar.appendChild(a);
-    });
-
-    messagesButton = el('button', 'admin-link-btn', 'Customer messages');
-    messagesButton.type = 'button';
-    messagesButton.setAttribute('aria-controls', 'adminInbox');
-    messagesButton.addEventListener('click', function () { setPanelOpen(panel.hidden); });
-    bar.appendChild(messagesButton);
-
-    var out = el('button', 'admin-out', 'Sign out');
-    out.type = 'button';
-    out.addEventListener('click', async function () {
-      await sb.auth.signOut();
-      document.body.classList.remove('is-admin');
-      bar.hidden = true;
-      panel.hidden = true;
-    });
-    bar.appendChild(out);
-    bar.hidden = false;
-  }
-
-  /* ---------- 5. Customer inbox panel ---------- */
+  /* ---------- 4. Help button and panel ---------- */
   function buildPanel() {
+    launcher = el('button', 'ai-launch');
+    launcher.type = 'button';
+    launcher.setAttribute('aria-controls', 'adminInbox');
+    launcher.setAttribute('aria-expanded', 'false');
+    launcher.addEventListener('click', function () { setPanelOpen(panel.hidden); });
+    document.body.appendChild(launcher);
+
     panel = el('section', 'ai-panel');
     panel.id = 'adminInbox';
-    panel.setAttribute('aria-label', 'Customer messages');
+    panel.setAttribute('aria-label', 'Customer chats');
     panel.hidden = true;
 
     var head = el('header', 'ai-head');
-    head.appendChild(el('strong', 'ai-title', 'Customer messages'));
+    head.appendChild(el('strong', 'ai-title', 'Customer chats'));
     countLabel = el('span', 'ai-count', '');
+
+    var dash = el('a', 'ai-head-link', 'Dashboard');
+    dash.href = DASHBOARD;
+
+    var out = el('button', 'ai-head-btn', 'Sign out');
+    out.type = 'button';
+    out.addEventListener('click', async function () {
+      await sb.auth.signOut();
+      location.reload();
+    });
+
     var close = el('button', 'ai-icon', '\u00d7');
     close.type = 'button';
-    close.setAttribute('aria-label', 'Close customer messages');
+    close.setAttribute('aria-label', 'Close customer chats');
     close.addEventListener('click', function () { setPanelOpen(false); });
-    head.append(countLabel, close);
+    head.append(countLabel, dash, out, close);
 
     var nav = el('div', 'ai-nav');
     var prev = el('button', 'ai-arrow', '\u2039');
@@ -194,12 +176,11 @@
 
     panel.append(head, nav, track);
     document.body.appendChild(panel);
-
   }
 
   function setPanelOpen(open) {
     panel.hidden = !open;
-    if (messagesButton) messagesButton.setAttribute('aria-expanded', String(open));
+    launcher.setAttribute('aria-expanded', String(open));
     if (open) track.focus({ preventScroll: true });
   }
 
@@ -219,22 +200,22 @@
     }).length;
   }
 
+  /* ---------- 5. Customer cards ---------- */
   function renderCards(now) {
     var keep = track.scrollLeft;
     track.replaceChildren();
     if (!customers.length) {
-      track.appendChild(el('p', 'ai-empty', 'No customer messages right now.'));
+      track.appendChild(el('p', 'ai-empty', 'No customer chats right now.'));
     } else {
       customers.forEach(function (c) { track.appendChild(buildCard(c, now)); });
     }
+
     var waiting = waitingCount();
     countLabel.textContent = waiting + ' waiting';
-    if (messagesButton) {
-      messagesButton.replaceChildren(
-        document.createTextNode('Customer messages'),
-        el('span', 'admin-count', String(waiting))
-      );
-    }
+    launcher.replaceChildren(
+      document.createTextNode('Help'),
+      el('span', 'ai-launch-count', String(waiting))
+    );
     track.scrollLeft = keep;
     updatePosition();
   }
@@ -251,12 +232,7 @@
     var list = el('div', 'ai-messages');
     customer.messages.slice().reverse().forEach(function (row) { list.appendChild(buildMessage(row, now)); });
 
-    var foot = el('footer', 'ai-card-foot');
-    var link = el('a', 'ai-link', 'Open in dashboard');
-    link.href = DASHBOARD + '#inbox';
-    foot.appendChild(link);
-
-    card.append(head, meta, list, foot);
+    card.append(head, meta, list);
     return card;
   }
 
@@ -302,7 +278,6 @@
       if (!session || !(await isAdmin(session.user))) return;
 
       document.body.classList.add('is-admin');
-      renderBar();
       buildPanel();
       await refresh();
       setInterval(refresh, REFRESH_MS);

@@ -752,7 +752,14 @@ dialog[open] { animation: dialog-in .5s var(--ease-out) both; }
 
 /* Admin inbox on the store: replaces the customer widget for admins */
 .is-admin .support { display: none !important; }
-.ai-panel { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 46; width: min(420px, calc(100vw - 2.5rem)); max-height: min(74vh, 640px); display: flex; flex-direction: column; background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 18px 40px rgba(11, 31, 58, .28); overflow: hidden; }
+.ai-launch { position: fixed; left: 1.25rem; bottom: 1.25rem; z-index: 45; display: inline-flex; align-items: center; gap: .5rem; min-height: 52px; font: inherit; font-weight: 800; color: #fff; background: linear-gradient(180deg, #2563eb, #1d4f91); border: 0; border-radius: 999px; padding: .7rem 1.2rem; box-shadow: 0 5px 0 #14386c, 0 14px 26px rgba(11, 31, 58, .35); cursor: pointer; transition: transform .12s ease, box-shadow .12s ease; touch-action: manipulation; }
+.ai-launch:active { transform: translateY(3px); box-shadow: 0 2px 0 #14386c, 0 6px 12px rgba(11, 31, 58, .3); }
+.ai-launch:focus-visible { outline: 3px solid #67e8f9; outline-offset: 3px; }
+.ai-launch-count { min-width: 1.5rem; padding: 0 .45rem; border-radius: 999px; background: #67e8f9; color: #0b1f3a; font-weight: 900; text-align: center; }
+.ai-head-link { color: #fff; font-size: .8rem; font-weight: 700; text-decoration: none; padding: .3rem .6rem; border-radius: 999px; background: rgba(255, 255, 255, .14); }
+.ai-head-btn { font: inherit; font-size: .8rem; font-weight: 700; color: #0b1f3a; background: #fff; border: 0; border-radius: 999px; padding: .3rem .65rem; cursor: pointer; }
+.ai-pos { font-weight: 700; }
+.ai-panel { position: fixed; left: 1.25rem; bottom: 5.2rem; z-index: 46; width: min(420px, calc(100vw - 2.5rem)); max-height: min(74vh, 640px); display: flex; flex-direction: column; background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 18px 40px rgba(11, 31, 58, .28); overflow: hidden; }
 .ai-panel[hidden] { display: none; }
 .ai-head { display: flex; align-items: center; gap: .5rem; padding: .7rem .9rem; background: linear-gradient(90deg, #0b1f3a, #1d4f91); color: #fff; }
 .ai-title { font-size: .95rem; }
@@ -780,7 +787,8 @@ dialog[open] { animation: dialog-in .5s var(--ease-out) both; }
 .ai-link { font-size: .82rem; font-weight: 700; color: var(--blue); }
 .ai-empty { padding: 1rem; color: var(--ink-soft); }
 @media (max-width: 640px) {
-  .ai-panel { left: .6rem; right: .6rem; width: auto; bottom: .6rem; max-height: 80vh; }
+  .ai-panel { left: .75rem; right: .75rem; width: auto; bottom: 4.9rem; max-height: 72vh; }
+  .ai-launch { left: .75rem; bottom: .75rem; }
 }
 
 /* 16  Reduced motion: no movement, the content still shows */
