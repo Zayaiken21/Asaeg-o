@@ -3,8 +3,10 @@
 <head>
   <!-- Always open at the top on refresh. A #section link still jumps to its section. -->
   <script>
+    // A refresh always opens at the top: drop any #section from the address and stop the browser restoring its old position.
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-    if (!location.hash) window.addEventListener('load', function () { window.scrollTo(0, 0); });
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    window.addEventListener('load', function () { window.scrollTo(0, 0); });
   </script>
   <!-- =====================================================================
        dashboard.html: admin sign-in and store manager
@@ -222,6 +224,8 @@
     .stat-label { font-size: .84rem; color: var(--ink-soft); margin-top: .25rem; font-weight: 600; }
 
     .split { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem; }
+    /* Grid and card children may shrink below their content, so tables fit the screen */
+    .split > *, .card { min-width: 0; max-width: 100%; }
     @media (max-width: 760px) { .split { grid-template-columns: 1fr; } }
 
     .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 12px; }
@@ -231,7 +235,8 @@
     .compact { overflow-x: hidden; }
     .compact table { min-width: 0; table-layout: fixed; font-size: .78rem; }
     .compact th, .compact td { overflow-wrap: normal; word-break: normal; padding: .42rem .42rem; vertical-align: top; }
-    .compact th { font-size: .64rem; letter-spacing: .02em; white-space: nowrap; }
+    .compact th { font-size: .64rem; letter-spacing: .02em; white-space: nowrap; position: static; }
+    .compact td { line-height: 1.35; }
     #recent th:nth-child(1) { width: 25%; }
     #recent th:nth-child(2) { width: 19%; }
     #recent th:nth-child(3) { width: 29%; }
@@ -242,16 +247,19 @@
     #daily th:nth-child(1), #sources th:nth-child(1), #sections th:nth-child(1) { width: 52%; }
     #sections th:nth-child(2), #sections th:nth-child(3) { width: 24%; }
     /* All items: seven columns that fit the screen width */
-    .items-table th:nth-child(1) { width: 14%; }
+    .items-table th:nth-child(1) { width: 13%; }
     .items-table th:nth-child(2) { width: 14%; }
-    .items-table th:nth-child(3) { width: 26%; }
+    .items-table th:nth-child(3) { width: 24%; }
     .items-table th:nth-child(4) { width: 12%; }
     .items-table th:nth-child(5) { width: 9%; }
-    .items-table th:nth-child(6) { width: 12%; }
-    .items-table th:nth-child(7) { width: 13%; }
+    .items-table th:nth-child(6) { width: 11%; }
+    .items-table th:nth-child(7) { width: 17%; }
+    .items-table td:last-child button { display: block; width: 100%; margin: 0 0 .25rem; }
+    .items-table td:last-child button:last-child { margin-bottom: 0; }
     .items-table .thumb { width: 36px; height: 36px; object-fit: cover; border-radius: 8px; display: block; }
     .items-table td button, .items-table td .btn { white-space: nowrap; font-size: .7rem; padding: .3rem .4rem; min-height: 32px; }
     .items-table td { white-space: normal; }
+    .items-table td:nth-child(2), .items-table td:nth-child(3) { overflow-wrap: anywhere; }
     th, td { text-align: left; padding: .6rem .6rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
     th { font-size: .74rem; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-soft); background: #f4f8fe; position: sticky; top: 0; }
     tbody tr:hover td { background: #f7fbff; }

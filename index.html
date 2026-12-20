@@ -3,8 +3,10 @@
 <head>
   <!-- Always open at the top on refresh. Pages with a #section link keep their jump. -->
   <script>
+    // A refresh always opens at the top: drop any #section from the address and stop the browser restoring its old position.
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-    if (!location.hash) window.addEventListener('load', function () { window.scrollTo(0, 0); });
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    window.addEventListener('load', function () { window.scrollTo(0, 0); });
   </script>
   <!-- =====================================================================
        index.html: the storefront page
