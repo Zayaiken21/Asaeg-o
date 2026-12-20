@@ -2,21 +2,24 @@
 <html lang="en">
 <head>
   <!-- =====================================================================
-       dashboard.html: the admin sign-in and store manager
+       dashboard.html: admin sign-in and store manager
        Structure
-         <header>            title and sign-out
+         <header>          brand, store link, sign out
+         <nav>             admin menu (shown only when signed in)
          <main>
-           A. Sign-in        shown when no admin is signed in
-           B. Admin tools    shown to admins only
-              B1. Store settings
-              B2. Customer support settings
-              B3. Support messages
-              B4. Items (add, edit, delete)
-       Scripts: config.js (Supabase values), dashboard.js (behaviour)
+           A. Sign-in      shown until an admin signs in
+           B. Admin tools  shown to admins only
+              B1. Visitors        analytics, New York time
+              B2. Messages        customer inbox, one thread per customer
+              B3. Store settings  text, policies, featured items
+              B4. Support widget  how the customer widget behaves
+              B5. Items           add, edit and delete items
+       Styles: section 1 to 8 below. Scripts: config.js, dashboard.js
        ===================================================================== -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0b1f3a">
   <title>Store Dashboard | Asaeg-o</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="assets/js/config.js" defer></script>
@@ -24,115 +27,259 @@
   <style>
     /* ---- 1. Tokens ---- */
     :root {
-      --navy: #0b1f3a; --blue: #1d4f91; --blue-mid: #2563eb; --cyan: #67e8f9;
-      --ink: #0f172a; --ink-soft: #475569; --paper: #f5f8fd; --line: #dbe6f5;
-      --bad: #991b1b; --good: #166534;
+      --navy: #0b1f3a;
+      --blue: #1d4f91;
+      --blue-mid: #2563eb;
+      --cyan: #67e8f9;
+      --ink: #0f172a;
+      --ink-soft: #526277;
+      --paper: #eef4fb;
+      --line: #d7e3f4;
+      --white: #ffffff;
+      --good: #15803d;
+      --bad: #b91c1c;
+      --radius: 18px;
+      --shadow: 0 1px 0 rgba(255, 255, 255, .8) inset, 0 2px 4px rgba(15, 23, 42, .05), 0 14px 32px rgba(15, 23, 42, .08);
+      --shadow-lift: 0 1px 0 rgba(255, 255, 255, .8) inset, 0 6px 10px rgba(15, 23, 42, .06), 0 24px 44px rgba(15, 23, 42, .14);
+      --press: 0 4px 0 #14386c;
     }
+
     /* ---- 2. Base ---- */
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--paper); min-height: 100vh; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(1200px 600px at 90% -10%, rgba(103, 232, 249, .22), transparent 60%),
+        radial-gradient(900px 500px at -10% 10%, rgba(37, 99, 235, .14), transparent 60%),
+        var(--paper);
+      min-height: 100vh;
+      line-height: 1.45;
+    }
     [hidden], .hidden { display: none !important; }
-    /* ---- 3. Header ---- */
-    .top { background: var(--navy); color: #fff; padding: 1rem 1.25rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
-    .top h1 { font-size: 1.15rem; margin: 0; font-weight: 900; }
-    .top h1 span { color: var(--cyan); }
-    .top a { color: #dbeafe; }
-    main { max-width: 1100px; margin: 1.5rem auto; padding: 0 1.25rem 3rem; }
-    /* ---- 4. Cards and forms ---- */
-    .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 1.4rem; box-shadow: 0 8px 24px rgba(15, 23, 42, .06); margin-bottom: 1.25rem; }
-    .card h2 { font-size: 1.15rem; margin: 0 0 .9rem; }
-    .login { max-width: 420px; margin: 4rem auto; }
-    label { display: block; font-weight: 700; font-size: .9rem; margin: .7rem 0 .25rem; }
-    input, select, textarea { width: 100%; font: inherit; color: var(--ink); padding: .6rem .8rem; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
-    textarea { min-height: 70px; }
-    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
-    @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
-    button { font: inherit; font-weight: 800; color: #fff; cursor: pointer; padding: .65rem 1.1rem; border-radius: 10px; margin-top: .8rem; border: 0; background: linear-gradient(90deg, var(--blue), var(--blue-mid)); }
-    button.ghost { background: #fff; color: var(--ink); border: 1px solid var(--line); }
-    button.danger { background: #b91c1c; }
-    button:disabled { background: #cbd5e1; color: #334155; cursor: not-allowed; }
+    h2 { font-size: 1.2rem; margin: 0 0 .9rem; letter-spacing: -.01em; }
+    h3 { font-size: 1rem; margin: 1.2rem 0 .4rem; }
+    p { margin: .4rem 0; }
+    .hint { color: var(--ink-soft); font-size: .88rem; }
     .row { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
-    .msg { margin: .6rem 0; font-weight: 700; color: var(--blue-mid); min-height: 1.2em; }
+    .row > button { margin-top: 0; }
+    .split-head { display: flex; align-items: center; justify-content: space-between; gap: .8rem; flex-wrap: wrap; margin-bottom: .6rem; }
+    .split-head h2 { margin: 0; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+    /* ---- 3. Header and menu ---- */
+    .top {
+      position: relative;
+      color: var(--white);
+      padding: 1rem 1.25rem;
+      display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+      background: linear-gradient(100deg, #061229 0%, var(--navy) 45%, var(--blue) 80%, var(--blue-mid) 100%);
+      box-shadow: 0 12px 30px rgba(11, 31, 58, .35);
+    }
+    .top::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px;
+      background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+      opacity: .8;
+    }
+    .brand { font-size: 1.2rem; font-weight: 900; margin: 0; letter-spacing: -.01em; }
+    .brand span { color: var(--cyan); }
+    .top-actions { display: flex; gap: .5rem; align-items: center; }
+    .pill-link {
+      color: var(--white); text-decoration: none; font-weight: 700; font-size: .92rem;
+      padding: .5rem .9rem; border-radius: 999px; background: rgba(255, 255, 255, .14);
+      border: 1px solid rgba(255, 255, 255, .22); min-height: 40px; display: inline-flex; align-items: center;
+    }
+    .pill-link:hover, .pill-link:focus-visible { background: rgba(255, 255, 255, .26); }
+
+    .dash-nav {
+      position: sticky; top: 0; z-index: 20;
+      display: flex; gap: .45rem; overflow-x: auto; padding: .6rem 1.25rem;
+      background: rgba(255, 255, 255, .92); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--line);
+      box-shadow: 0 8px 22px rgba(15, 23, 42, .07);
+      scrollbar-width: none;
+    }
+    .dash-nav::-webkit-scrollbar { display: none; }
+    .dash-nav a {
+      flex: 0 0 auto; min-height: 40px; display: inline-flex; align-items: center;
+      padding: .4rem 1rem; border-radius: 999px; font-weight: 800; font-size: .92rem;
+      color: var(--blue); text-decoration: none; background: #e7f0ff;
+      border: 1px solid #cfe0fb; transition: transform .15s ease, background .15s ease;
+    }
+    .dash-nav a:hover, .dash-nav a:focus-visible { background: var(--blue-mid); color: var(--white); transform: translateY(-1px); }
+    .dash-nav a:active { transform: translateY(1px); }
+    section[id] { scroll-margin-top: 80px; }
+
+    main { max-width: 1180px; margin: 1.5rem auto; padding: 0 1.1rem 3rem; }
+
+    /* ---- 4. Cards, buttons and forms ---- */
+    .card {
+      position: relative;
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 1.4rem;
+      box-shadow: var(--shadow);
+      margin-bottom: 1.4rem;
+      transform-style: preserve-3d;
+      transition: transform .25s ease, box-shadow .25s ease;
+    }
+    .card::before {
+      content: ""; position: absolute; left: 1.4rem; right: 1.4rem; top: 0; height: 3px; border-radius: 0 0 4px 4px;
+      background: linear-gradient(90deg, var(--blue), var(--blue-mid), var(--cyan));
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lift); }
+    }
+
+    .login { max-width: 440px; margin: 3.5rem auto; padding: 1.8rem; }
+    .login h2 { font-size: 1.35rem; }
+    .login button[type="submit"] { width: 100%; margin-top: 1.1rem; }
+
+    label { display: block; font-weight: 700; font-size: .9rem; margin: .8rem 0 .3rem; color: var(--ink); }
+    input, select, textarea {
+      width: 100%; min-height: 46px; font: inherit; color: var(--ink);
+      padding: .65rem .85rem; border-radius: 12px; border: 1px solid #c9d9ee; background: #fbfdff;
+      transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    textarea { min-height: 84px; resize: vertical; }
+    input:focus, select:focus, textarea:focus {
+      outline: none; border-color: var(--blue-mid); box-shadow: 0 0 0 4px rgba(37, 99, 235, .16);
+    }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; }
+    .grid2 > div { min-width: 0; }
+    @media (max-width: 680px) { .grid2 { grid-template-columns: 1fr; } }
+
+    button {
+      font: inherit; font-weight: 800; color: var(--white); cursor: pointer;
+      min-height: 44px; padding: .6rem 1.15rem; border-radius: 12px; border: 0; margin-top: .9rem;
+      background: linear-gradient(180deg, var(--blue-mid), var(--blue));
+      box-shadow: var(--press), 0 10px 20px rgba(37, 99, 235, .25);
+      transition: transform .12s ease, box-shadow .12s ease, filter .12s ease;
+      touch-action: manipulation;
+    }
+    button:hover { filter: brightness(1.06); }
+    button:active { transform: translateY(3px); box-shadow: 0 1px 0 #14386c, 0 4px 8px rgba(37, 99, 235, .2); }
+    button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
+    button.ghost {
+      color: var(--ink); background: var(--white); border: 1px solid var(--line);
+      box-shadow: 0 3px 0 #c9d9ee, 0 8px 14px rgba(15, 23, 42, .06);
+    }
+    button.ghost:active { box-shadow: 0 1px 0 #c9d9ee; }
+    button.danger { background: linear-gradient(180deg, #dc2626, #b91c1c); box-shadow: 0 4px 0 #7f1d1d, 0 10px 18px rgba(185, 28, 28, .2); }
+    button.small { min-height: 36px; padding: .35rem .75rem; font-size: .84rem; margin-top: 0; }
+    button:disabled { background: #cbd5e1; color: #475569; box-shadow: none; cursor: not-allowed; transform: none; }
+    .msg { margin: .7rem 0 0; font-weight: 700; color: var(--blue-mid); min-height: 1.2em; font-size: .92rem; }
     .msg.err { color: var(--bad); }
-    .hint { color: var(--ink-soft); font-size: .86rem; margin-top: .3rem; }
-    /* ---- 5. Tables ---- */
-    table { width: 100%; border-collapse: collapse; margin-top: .8rem; font-size: .94rem; }
-    th, td { text-align: left; padding: .55rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
-    th { font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-soft); }
-    .thumb { width: 56px; height: 42px; object-fit: cover; border-radius: 8px; background: #e0ecff; display: block; }
-    /* ---- 6. Support inbox (admin chat view, deliberately different from the customer widget) ---- */
-    .chat { display: flex; flex-direction: column; gap: .8rem; max-height: 560px; overflow-y: auto; padding: .9rem; border-radius: 14px; background: linear-gradient(180deg, #eaf2ff, #f5f8fd); border: 1px solid var(--line); }
-    .bubble { background: #fff; border-left: 4px solid var(--blue-mid); border-radius: 12px; padding: .8rem 1rem; box-shadow: 0 4px 12px rgba(15, 23, 42, .06); max-width: 720px; }
-    .bubble.is-handled { border-left-color: #94a3b8; opacity: .75; }
-    .bubble-head { display: flex; justify-content: space-between; gap: .6rem; flex-wrap: wrap; font-size: .9rem; }
-    .bubble-head time { color: var(--ink-soft); font-size: .82rem; }
-    .bubble-text { white-space: pre-wrap; margin: .5rem 0; line-height: 1.5; }
-    .bubble-foot { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; font-size: .82rem; color: var(--ink-soft); }
-    .bubble-foot button { margin: 0; padding: .35rem .7rem; font-size: .82rem; }
-    /* Admin menu (sticky bar; scrolls sideways on phones) */
-    .dash-nav { position: sticky; top: 0; z-index: 5; display: flex; gap: .4rem; overflow-x: auto; padding: .6rem 1.25rem; background: #fff; border-bottom: 1px solid var(--line); box-shadow: 0 4px 14px rgba(15, 23, 42, .06); }
-    .dash-nav a { flex: 0 0 auto; padding: .45rem .9rem; border-radius: 999px; font-weight: 800; font-size: .9rem; color: var(--blue); text-decoration: none; background: #eaf2ff; }
-    .dash-nav a:hover, .dash-nav a:focus-visible { background: var(--blue-mid); color: #fff; }
-    section[id] { scroll-margin-top: 70px; }
-    /* Inbox layout: threads beside the chat on desktop, stacked on phones */
-    .inbox { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: .9rem; align-items: start; }
-    .threads { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; max-height: 560px; overflow-y: auto; }
-    .thread-btn { width: 100%; text-align: left; margin: 0; padding: .7rem .8rem; border-radius: 12px; background: #fff; color: var(--ink); border: 1px solid var(--line); }
-    .thread-btn[aria-pressed="true"] { border-color: var(--blue-mid); background: #f0f6ff; box-shadow: 0 0 0 2px rgba(37, 99, 235, .18); }
+
+    /* ---- 5. Visitors and stats ---- */
+    .range { min-width: 170px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .9rem; margin: 1rem 0 .4rem; perspective: 800px; }
+    .stat {
+      position: relative; overflow: hidden;
+      background: linear-gradient(160deg, #ffffff 0%, #eef5ff 100%);
+      border: 1px solid var(--line); border-radius: 16px; padding: 1rem 1.05rem;
+      box-shadow: 0 1px 0 #fff inset, 0 4px 0 #d6e4f7, 0 14px 26px rgba(15, 23, 42, .08);
+      transition: transform .25s ease, box-shadow .25s ease;
+    }
+    .stat::after {
+      content: ""; position: absolute; right: -30px; top: -30px; width: 90px; height: 90px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(103, 232, 249, .45), transparent 70%);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .stat:hover { transform: translateY(-3px) rotateX(4deg); box-shadow: 0 1px 0 #fff inset, 0 6px 0 #d6e4f7, 0 22px 34px rgba(15, 23, 42, .14); }
+    }
+    .stat-num {
+      font-size: 1.85rem; font-weight: 900; letter-spacing: -.02em; line-height: 1.1;
+      background: linear-gradient(90deg, var(--navy), var(--blue-mid));
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .stat-label { font-size: .84rem; color: var(--ink-soft); margin-top: .25rem; font-weight: 600; }
+
+    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem; }
+    @media (max-width: 760px) { .split { grid-template-columns: 1fr; } }
+
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 12px; }
+    table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .92rem; min-width: 320px; }
+    th, td { text-align: left; padding: .6rem .6rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    th { font-size: .74rem; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-soft); background: #f4f8fe; position: sticky; top: 0; }
+    tbody tr:hover td { background: #f7fbff; }
+    .thumb { width: 60px; height: 46px; object-fit: cover; border-radius: 10px; background: #e0ecff; display: block; box-shadow: 0 3px 8px rgba(15, 23, 42, .15); }
+
+    /* ---- 6. Inbox (threads and chat) ---- */
+    .inbox { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 1rem; align-items: start; }
+    .threads { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .55rem; max-height: 620px; overflow-y: auto; }
+    .thread-btn {
+      width: 100%; min-height: 60px; text-align: left; margin: 0; padding: .7rem .85rem; border-radius: 14px;
+      background: var(--white); color: var(--ink); border: 1px solid var(--line);
+      box-shadow: 0 3px 0 #dbe6f5, 0 8px 14px rgba(15, 23, 42, .05);
+    }
+    .thread-btn:hover { filter: none; transform: translateY(-1px); }
+    .thread-btn[aria-pressed="true"] {
+      border-color: var(--blue-mid); background: linear-gradient(160deg, #ffffff, #e9f2ff);
+      box-shadow: 0 3px 0 #9dbcef, 0 12px 20px rgba(37, 99, 235, .18);
+    }
     .thread-name { display: block; font-weight: 800; }
-    .thread-meta { display: block; margin-top: .15rem; font-size: .8rem; font-weight: 500; color: var(--ink-soft); overflow-wrap: anywhere; }
+    .thread-meta { display: block; margin-top: .15rem; font-size: .8rem; font-weight: 600; color: var(--ink-soft); overflow-wrap: anywhere; }
     .thread-pane { min-width: 0; }
-    .thread-head { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; flex-wrap: wrap; margin-bottom: .5rem; }
-    .bubble { background: #fff; border-left: 4px solid var(--blue-mid); border-radius: 12px; padding: .8rem 1rem; box-shadow: 0 4px 12px rgba(15, 23, 42, .06); max-width: 720px; }
-    .bubble.is-handled { border-left-color: #94a3b8; opacity: .75; }
-    .bubble-head { display: flex; justify-content: space-between; gap: .6rem; flex-wrap: wrap; font-size: .85rem; color: var(--ink-soft); }
-    .bubble-status { font-weight: 800; color: var(--blue); }
+    .thread-head { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; flex-wrap: wrap; margin-bottom: .6rem; }
+    .thread-head strong { font-size: 1.05rem; }
+
+    .chat {
+      display: flex; flex-direction: column; gap: .55rem;
+      min-height: 260px; max-height: min(70vh, 640px); overflow-y: auto;
+      padding: .75rem; border-radius: 16px; border: 1px solid var(--line);
+      background: linear-gradient(180deg, #e9f2ff 0%, #f7faff 100%);
+      box-shadow: inset 0 2px 10px rgba(15, 23, 42, .05);
+    }
+    .bubble {
+      background: var(--white); border-left: 4px solid var(--blue-mid); border-radius: 14px;
+      padding: .6rem .8rem; box-shadow: 0 2px 0 #dbe6f5, 0 8px 14px rgba(15, 23, 42, .06);
+      max-width: 100%;
+    }
+    .bubble.is-handled { border-left-color: #94a3b8; opacity: .72; }
+    .bubble-head { display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; font-size: .78rem; color: var(--ink-soft); }
+    .bubble-status { font-weight: 800; color: var(--blue-mid); }
     .bubble.is-handled .bubble-status { color: var(--ink-soft); }
-    .bubble-text { white-space: pre-wrap; margin: .5rem 0; line-height: 1.5; overflow-wrap: anywhere; }
-    .bubble-foot { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; font-size: .82rem; color: var(--ink-soft); }
-    .bubble-foot button { margin: 0; padding: .4rem .75rem; font-size: .82rem; }
-    .bubble-details { flex: 1 1 auto; min-width: 0; }
-    /* Compact message view: more messages fit on screen */
-    .chat { gap: .45rem; min-height: 260px; max-height: min(70vh, 640px); padding: .6rem; }
-    .bubble { padding: .5rem .7rem; max-width: 100%; }
-    .bubble-head { font-size: .78rem; }
-    .bubble-text { font-size: .9rem; line-height: 1.4; margin: .3rem 0; }
+    .bubble-text { white-space: pre-wrap; margin: .35rem 0; font-size: .92rem; line-height: 1.4; overflow-wrap: anywhere; }
     .bubble-text.is-clamped { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-    .bubble-foot { font-size: .75rem; gap: .35rem; }
-    .bubble-foot button { padding: .3rem .6rem; font-size: .76rem; }
-    .thread-btn { padding: .5rem .65rem; }
-    .threads { max-height: 640px; }
-    /* Visitors panel */
-    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .7rem; margin: .8rem 0; }
-    .stat { background: linear-gradient(180deg, #eaf2ff, #fff); border: 1px solid var(--line); border-radius: 12px; padding: .8rem; }
-    .stat-num { font-size: 1.5rem; font-weight: 900; color: var(--blue); }
-    .stat-label { font-size: .82rem; color: var(--ink-soft); }
-    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-    .card h3 { font-size: .98rem; margin: 1rem 0 .3rem; }
-    .table-wrap { overflow-x: auto; }
-    /* Phones: stack threads above the chat, bigger touch targets */
-    @media (max-width: 760px) {
-      main { padding: 0 .9rem 2.5rem; }
-      .card { padding: 1rem; }
-      .split { grid-template-columns: 1fr; }
+    .bubble-foot { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; font-size: .76rem; color: var(--ink-soft); }
+    .bubble-foot button { margin: 0; }
+    .bubble-details { flex: 1 1 auto; min-width: 0; }
+
+    /* ---- 7. Responsive: phones get stacked layouts and bigger targets ---- */
+    @media (max-width: 860px) {
       .inbox { grid-template-columns: 1fr; }
-      .threads { flex-direction: row; overflow-x: auto; overflow-y: hidden; max-height: none; padding-bottom: .3rem; }
-      .thread-btn { min-width: 210px; min-height: 52px; }
-      .chat { max-height: 62vh; padding: .6rem; }
-      .bubble { max-width: 100%; padding: .7rem .8rem; }
-      .bubble-text { font-size: .96rem; }
-      .bubble-foot { font-size: .8rem; }
-      .bubble-foot button { flex: 1 1 calc(50% - .3rem); min-height: 42px; font-size: .9rem; }
+      .threads { flex-direction: row; overflow-x: auto; overflow-y: hidden; max-height: none; padding: .2rem .1rem .5rem; }
+      .thread-btn { min-width: 220px; }
+    }
+    @media (max-width: 640px) {
+      .top { padding: .85rem 1rem; }
+      .dash-nav { padding: .55rem .9rem; }
+      main { padding: 0 .85rem 2.5rem; margin-top: 1rem; }
+      .card { padding: 1.1rem; border-radius: 16px; }
+      .card::before { left: 1.1rem; right: 1.1rem; }
+      .login { margin: 2rem auto; }
+      .chat { max-height: 64vh; padding: .6rem; }
+      .bubble-foot button { flex: 1 1 calc(50% - .25rem); min-height: 44px; }
       .bubble-details { flex-basis: 100%; }
+      .stats { grid-template-columns: 1fr 1fr; gap: .7rem; }
+      .stat-num { font-size: 1.5rem; }
+      .range { min-width: 0; width: 100%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
     }
   </style>
 </head>
 <body>
   <header class="top">
-    <h1>Asaeg-o <span>Dashboard</span></h1>
-    <div class="row">
-      <a href="index.html">View store</a>
-      <button class="ghost hidden" type="button" id="logout" style="margin: 0; color: var(--ink);">Sign out</button>
+    <h1 class="brand">Asaeg-o <span>Dashboard</span></h1>
+    <div class="top-actions">
+      <a class="pill-link" href="index.html">View store</a>
+      <button class="ghost small hidden" type="button" id="logout" style="margin: 0; color: var(--ink);">Sign out</button>
     </div>
   </header>
 
@@ -147,8 +294,9 @@
 
   <main>
     <!-- ===================== A. SIGN-IN ===================== -->
-    <section id="loginView" class="card login hidden" aria-labelledby="loginTitle">
+    <section id="loginView" class="card login" aria-labelledby="loginTitle">
       <h2 id="loginTitle">Admin sign in</h2>
+      <p class="hint">Only accounts listed as admins can open this page.</p>
       <form id="loginForm">
         <label for="email">Admin email</label>
         <input id="email" type="email" required autocomplete="username">
@@ -157,13 +305,60 @@
         <button type="submit" id="loginBtn">Sign in</button>
       </form>
       <div class="msg" id="loginMsg" role="status"></div>
-      <p class="hint">Only accounts listed as admins can open this page.</p>
     </section>
 
     <!-- ===================== B. ADMIN TOOLS ===================== -->
     <div id="adminView" class="hidden">
 
-      <!-- B1. Store settings -->
+      <!-- B1. Visitors -->
+      <section class="card" id="visitors" aria-labelledby="visitorsTitle">
+        <div class="split-head">
+          <h2 id="visitorsTitle">Visitors</h2>
+          <div class="row">
+            <select id="rangeDays" class="range" aria-label="Date range">
+              <option value="7">Last 7 days</option>
+              <option value="30" selected>Last 30 days</option>
+              <option value="90">Last 90 days</option>
+            </select>
+            <button class="ghost" type="button" id="analyticsRefresh">Refresh</button>
+          </div>
+        </div>
+        <p class="hint">All times are New York time (Eastern). Visits count page loads, not unique people, because the store does not use cookies.</p>
+        <div class="msg" id="analyticsMsg" role="status"></div>
+        <div class="stats" id="stats"></div>
+        <div class="split">
+          <div><h3>Visits per day</h3><div class="table-wrap" id="daily"></div></div>
+          <div><h3>Where visitors came from</h3><div class="table-wrap" id="sources"></div></div>
+        </div>
+        <div class="split">
+          <div><h3>Time spent per section</h3><div class="table-wrap" id="sections"></div></div>
+          <div><h3>Clicks</h3><div class="table-wrap" id="clicks"></div></div>
+        </div>
+        <h3>Recent activity</h3>
+        <div class="table-wrap" id="recent"></div>
+      </section>
+
+      <!-- B2. Messages -->
+      <section class="card" id="inbox" aria-labelledby="inboxTitle">
+        <div class="split-head">
+          <h2 id="inboxTitle">Customer messages</h2>
+          <button class="ghost" type="button" id="msgsRefresh">Refresh</button>
+        </div>
+        <p class="hint">Only admins see this inbox. Messages are deleted 24 hours after they arrive, unless the sender asked for an email copy.</p>
+        <div class="msg" id="msgsMsg" role="status"></div>
+        <div class="inbox">
+          <ul class="threads" id="threads" aria-label="Customer conversations"></ul>
+          <div class="thread-pane">
+            <div class="thread-head">
+              <strong id="threadTitle">No conversation selected</strong>
+              <span class="hint" id="threadMeta"></span>
+            </div>
+            <div class="chat" id="messages" aria-live="polite"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- B3. Store settings -->
       <section class="card" id="settings" aria-labelledby="settingsTitle">
         <h2 id="settingsTitle">Store settings</h2>
         <form id="settingsForm">
@@ -189,79 +384,34 @@
             <div><label for="s_shippingPolicy">Shipping policy</label><textarea id="s_shippingPolicy"></textarea></div>
             <div><label for="s_returnPolicy">Return policy</label><textarea id="s_returnPolicy"></textarea></div>
           </div>
-
-          <!-- B2. Customer support settings (saved with the store settings) -->
-          <h3 id="support-settings" style="margin: 1.4rem 0 0; font-size: 1rem;">Customer support widget</h3>
-          <div class="grid2">
-            <div><label for="sp_enabled">Show support widget</label>
-              <select id="sp_enabled"><option value="true">Yes</option><option value="false">No</option></select></div>
-            <div><label for="sp_side">Corner</label>
-              <select id="sp_side"><option value="right">Bottom right</option><option value="left">Bottom left</option></select></div>
-            <div><label for="sp_label">Button label</label><input id="sp_label" maxlength="20" placeholder="Help"></div>
-            <div><label for="sp_hours">Support hours</label><input id="sp_hours" placeholder="Mon to Fri, 9am to 5pm"></div>
-            <div><label for="sp_email">Support email</label><input id="sp_email" type="email"></div>
-            <div><label for="sp_phone">Support phone</label><input id="sp_phone" type="tel"></div>
-            <div><label for="sp_whatsapp">WhatsApp number (with country code)</label><input id="sp_whatsapp" placeholder="15551234567"></div>
-            <div><label for="sp_showForm">Show message form</label>
-              <select id="sp_showForm"><option value="true">Yes</option><option value="false">No</option></select></div>
-          </div>
-          <label for="sp_greeting">Greeting</label>
-          <textarea id="sp_greeting"></textarea>
-
           <button type="submit" id="settingsSave">Save settings</button>
           <div class="msg" id="settingsMsg" role="status"></div>
         </form>
       </section>
 
-      <!-- B3. Support messages -->
-      <section class="card" id="inbox" aria-labelledby="inboxTitle">
-        <div class="row" style="justify-content: space-between;">
-          <h2 id="inboxTitle" style="margin: 0;">Support messages</h2>
-          <button class="ghost" type="button" id="msgsRefresh">Refresh</button>
+      <!-- B4. Customer support widget -->
+      <section class="card" aria-labelledby="support-settings">
+        <h2 id="support-settings">Customer support widget</h2>
+        <p class="hint">These settings are saved together with the store settings above.</p>
+        <div class="grid2">
+          <div><label for="sp_enabled">Show support widget</label>
+            <select id="sp_enabled"><option value="true">Yes</option><option value="false">No</option></select></div>
+          <div><label for="sp_side">Corner</label>
+            <select id="sp_side"><option value="right">Bottom right</option><option value="left">Bottom left</option></select></div>
+          <div><label for="sp_label">Button label</label><input id="sp_label" maxlength="20" placeholder="Help"></div>
+          <div><label for="sp_hours">Support hours</label><input id="sp_hours" placeholder="Mon to Fri, 9am to 5pm"></div>
+          <div><label for="sp_email">Support email</label><input id="sp_email" type="email"></div>
+          <div><label for="sp_phone">Support phone</label><input id="sp_phone" type="tel"></div>
+          <div><label for="sp_whatsapp">WhatsApp number (with country code)</label><input id="sp_whatsapp" placeholder="15551234567"></div>
+          <div><label for="sp_showForm">Show message form</label>
+            <select id="sp_showForm"><option value="true">Yes</option><option value="false">No</option></select></div>
         </div>
-        <div class="msg" id="msgsMsg" role="status"></div>
-        <p class="hint">Only admins see this inbox. Messages are deleted 24 hours after they arrive, unless the sender asked for an email copy.</p>
-        <div class="inbox">
-          <ul class="threads" id="threads" aria-label="Customer conversations"></ul>
-          <div class="thread-pane">
-            <div class="thread-head">
-              <strong id="threadTitle">No conversation selected</strong>
-              <span class="hint" id="threadMeta"></span>
-            </div>
-            <div class="chat" id="messages" aria-live="polite"></div>
-          </div>
-        </div>
+        <label for="sp_greeting">Greeting</label>
+        <textarea id="sp_greeting"></textarea>
+        <p class="hint">Save the store settings to apply these changes.</p>
       </section>
 
-      <!-- B3b. Visitors (analytics) -->
-      <section class="card" id="visitors" aria-labelledby="visitorsTitle">
-        <div class="row" style="justify-content: space-between;">
-          <h2 id="visitorsTitle" style="margin: 0;">Visitors</h2>
-          <div class="row">
-            <select id="rangeDays" style="width: auto;">
-              <option value="7">Last 7 days</option>
-              <option value="30" selected>Last 30 days</option>
-              <option value="90">Last 90 days</option>
-            </select>
-            <button class="ghost" type="button" id="analyticsRefresh">Refresh</button>
-          </div>
-        </div>
-        <p class="hint">All times are New York time (Eastern). Visits count page loads, not unique people, because the store does not use cookies.</p>
-        <div class="msg" id="analyticsMsg" role="status"></div>
-        <div class="stats" id="stats"></div>
-        <div class="split">
-          <div><h3>Visits per day</h3><div id="daily"></div></div>
-          <div><h3>Where visitors came from</h3><div id="sources"></div></div>
-        </div>
-        <div class="split">
-          <div><h3>Time spent per section</h3><div id="sections"></div></div>
-          <div><h3>Clicks</h3><div id="clicks"></div></div>
-        </div>
-        <h3>Recent activity</h3>
-        <div class="table-wrap" id="recent"></div>
-      </section>
-
-      <!-- B4. Items -->
+      <!-- B5. Items -->
       <section class="card" id="items" aria-labelledby="formTitle">
         <h2 id="formTitle">Add an item</h2>
         <form id="productForm">
@@ -293,11 +443,13 @@
       </section>
 
       <section class="card" aria-labelledby="itemsTitle">
-        <h2 id="itemsTitle">Items</h2>
-        <table>
-          <thead><tr><th></th><th>SKU</th><th>Title</th><th>Price</th><th>Qty</th><th>On store</th><th></th></tr></thead>
-          <tbody id="rows"></tbody>
-        </table>
+        <h2 id="itemsTitle">All items</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Photo</th><th>SKU</th><th>Title</th><th>Price</th><th>Qty</th><th>On store</th><th>Actions</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
       </section>
     </div>
   </main>
