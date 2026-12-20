@@ -1070,3 +1070,15 @@ html, body { overflow-x: hidden; overflow-x: clip; max-width: 100%; }
   .section-head { justify-content: center; text-align: center; }
   .section-head .arrows { width: 100%; justify-content: center; }
 }
+
+/* 24  Showcase: side cards show only their photo on phones, so no words sit behind the front card */
+@media (max-width: 899px) {
+  .slab.s1 .slab-name, .slab.s1 .stock, .slab.s1 .slab-row,
+  .slab.s2 .slab-name, .slab.s2 .stock, .slab.s2 .slab-row { visibility: hidden; }
+}
+
+/* 25  Showcase sits a little further left on phones */
+@media (max-width: 899px) {
+  .stage-inner { left: -26px; right: 26px; }
+}
+
