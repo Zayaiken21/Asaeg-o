@@ -731,6 +731,16 @@ dialog[open] { animation: dialog-in .5s var(--ease-out) both; }
   .support[data-side="left"] { left: 1rem; }
 }
 
+/* 15b  Admin bar: shown on the store only to a signed-in admin */
+.admin-bar { position: relative; z-index: 40; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .5rem; padding: .5rem 1rem; background: linear-gradient(90deg, #0b1f3a, #1d4f91 60%, #2563eb); color: #fff; font-size: .88rem; box-shadow: 0 6px 18px rgba(11, 31, 58, .25); }
+.admin-bar[hidden] { display: none; }
+.admin-title { margin-right: .4rem; letter-spacing: .06em; text-transform: uppercase; font-size: .78rem; color: #67e8f9; }
+.admin-bar a { color: #fff; text-decoration: none; font-weight: 700; padding: .3rem .7rem; border-radius: 999px; background: rgba(255, 255, 255, .14); }
+.admin-bar a:hover, .admin-bar a:focus-visible { background: rgba(255, 255, 255, .28); }
+.admin-badge { display: inline-block; min-width: 1.3rem; margin-left: .35rem; padding: 0 .4rem; border-radius: 999px; background: #67e8f9; color: #0b1f3a; font-weight: 900; text-align: center; }
+.admin-out { margin-left: auto; font: inherit; font-weight: 700; color: #0b1f3a; background: #fff; border: 0; border-radius: 999px; padding: .3rem .8rem; cursor: pointer; }
+@media (max-width: 640px) { .admin-out { margin-left: 0; } }
+
 /* 16  Reduced motion: no movement, the content still shows */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
