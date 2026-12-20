@@ -228,13 +228,16 @@
     .split > *, .card { min-width: 0; max-width: 100%; }
     @media (max-width: 760px) { .split { grid-template-columns: 1fr; } }
 
-    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 12px; }
-    table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .92rem; min-width: 320px; }
+    /* Every table fits the screen width. Nothing scrolls sideways and nothing overlaps. */
+    .table-wrap { overflow: hidden; border-radius: 12px; max-width: 100%; }
+    table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .92rem; min-width: 0; table-layout: fixed; }
+    table th, table td { overflow-wrap: anywhere; min-width: 0; }
     /* Compact tables: fit the screen width, no sideways scroll.
        Words wrap only between words, never in the middle of a word. */
-    .compact { overflow-x: hidden; }
-    .compact table { min-width: 0; table-layout: fixed; font-size: .78rem; }
-    .compact th, .compact td { overflow-wrap: normal; word-break: normal; padding: .42rem .42rem; vertical-align: top; }
+    .compact { overflow: hidden; }
+    .compact table { font-size: .78rem; }
+    .compact th, .compact td { word-break: normal; padding: .42rem .4rem; vertical-align: top; }
+    .compact td { overflow-wrap: anywhere; }
     /* Headers wrap between words so they never run into the next column */
     .compact th { font-size: .64rem; letter-spacing: .02em; white-space: normal; line-height: 1.25; position: static; padding: .42rem .42rem; }
     .compact td { line-height: 1.35; }
@@ -248,16 +251,19 @@
     #daily th:nth-child(1), #sources th:nth-child(1), #sections th:nth-child(1) { width: 52%; }
     #sections th:nth-child(2), #sections th:nth-child(3) { width: 24%; }
     /* All items: seven columns that fit the screen width */
-    .items-table th:nth-child(1) { width: 13%; }
-    .items-table th:nth-child(2) { width: 14%; }
-    .items-table th:nth-child(3) { width: 24%; }
-    .items-table th:nth-child(4) { width: 12%; }
+    .items-table table { font-size: .74rem; }
+    .items-table th { font-size: .6rem; }
+    .items-table th:nth-child(1) { width: 12%; }
+    .items-table th:nth-child(2) { width: 15%; }
+    .items-table th:nth-child(3) { width: 20%; }
+    .items-table th:nth-child(4) { width: 17%; }
     .items-table th:nth-child(5) { width: 9%; }
-    .items-table th:nth-child(6) { width: 11%; }
-    .items-table th:nth-child(7) { width: 17%; }
-    .items-table td:last-child button { display: block; width: 100%; margin: 0 0 .25rem; }
+    .items-table th:nth-child(6) { width: 12%; }
+    .items-table th:nth-child(7) { width: 15%; }
+    .items-table td:nth-child(4) { white-space: nowrap; overflow-wrap: normal; }
+    .items-table td:last-child button { display: block; width: 100%; margin: 0 0 .25rem; padding: .25rem .2rem; }
     .items-table td:last-child button:last-child { margin-bottom: 0; }
-    .items-table .thumb { width: 36px; height: 36px; object-fit: cover; border-radius: 8px; display: block; }
+    .items-table .thumb { width: 30px; height: 30px; object-fit: cover; border-radius: 7px; display: block; }
     .items-table td button, .items-table td .btn { white-space: nowrap; font-size: .7rem; padding: .3rem .4rem; min-height: 32px; }
     .items-table td { white-space: normal; }
     .items-table td:nth-child(2), .items-table td:nth-child(3) { overflow-wrap: anywhere; }
