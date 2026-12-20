@@ -54,6 +54,14 @@
     $('dashNav').classList.toggle('hidden', view !== 'admin');
   }
 
+  // Links such as dashboard.html#visitors are followed before the admin
+  // sections exist, so jump to the section again once they are shown.
+  function scrollToHash() {
+    var id = decodeURIComponent(location.hash.slice(1));
+    var target = id && document.getElementById(id);
+    if (target) target.scrollIntoView({ block: 'start' });
+  }
+
   function isAdminView() {
     return !$('adminView').classList.contains('hidden');
   }
@@ -67,7 +75,9 @@
     var session = (await sb.auth.getSession()).data.session;
     if (session && await isAdmin(session.user)) {
       show('admin');
+      scrollToHash();
       await Promise.all([loadSettings(), loadMessages(), loadRows(), loadVisitors()]);
+      scrollToHash();
     } else {
       if (session) await sb.auth.signOut();
       show('login');
