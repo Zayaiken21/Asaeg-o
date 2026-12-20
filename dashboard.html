@@ -235,7 +235,8 @@
     .compact { overflow-x: hidden; }
     .compact table { min-width: 0; table-layout: fixed; font-size: .78rem; }
     .compact th, .compact td { overflow-wrap: normal; word-break: normal; padding: .42rem .42rem; vertical-align: top; }
-    .compact th { font-size: .64rem; letter-spacing: .02em; white-space: nowrap; position: static; }
+    /* Headers wrap between words so they never run into the next column */
+    .compact th { font-size: .64rem; letter-spacing: .02em; white-space: normal; line-height: 1.25; position: static; padding: .42rem .42rem; }
     .compact td { line-height: 1.35; }
     #recent th:nth-child(1) { width: 25%; }
     #recent th:nth-child(2) { width: 19%; }
