@@ -12,7 +12,7 @@
    ===================================================================== */
 window.ASAEG_CONFIG = Object.freeze({
   // 1. Supabase project
-  supabaseUrl: 'https://YOUR-PROJECT.supabase.co',
+  supabaseUrl: 'https://lupfoaoqditaxjyquwiu.supabase.co',
   supabaseAnonKey: 'YOUR-ANON-PUBLIC-KEY',
 
   // 2. Libraries and storage names
