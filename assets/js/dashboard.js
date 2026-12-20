@@ -51,6 +51,7 @@
     $('loginView').classList.toggle('hidden', view !== 'login');
     $('adminView').classList.toggle('hidden', view !== 'admin');
     $('logout').classList.toggle('hidden', view !== 'admin');
+    $('dashNav').classList.toggle('hidden', view !== 'admin');
   }
 
   function isAdminView() {

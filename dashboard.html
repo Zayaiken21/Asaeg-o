@@ -69,6 +69,11 @@
     .bubble-text { white-space: pre-wrap; margin: .5rem 0; line-height: 1.5; }
     .bubble-foot { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; font-size: .82rem; color: var(--ink-soft); }
     .bubble-foot button { margin: 0; padding: .35rem .7rem; font-size: .82rem; }
+    /* Admin menu (sticky bar; scrolls sideways on phones) */
+    .dash-nav { position: sticky; top: 0; z-index: 5; display: flex; gap: .4rem; overflow-x: auto; padding: .6rem 1.25rem; background: #fff; border-bottom: 1px solid var(--line); box-shadow: 0 4px 14px rgba(15, 23, 42, .06); }
+    .dash-nav a { flex: 0 0 auto; padding: .45rem .9rem; border-radius: 999px; font-weight: 800; font-size: .9rem; color: var(--blue); text-decoration: none; background: #eaf2ff; }
+    .dash-nav a:hover, .dash-nav a:focus-visible { background: var(--blue-mid); color: #fff; }
+    section[id] { scroll-margin-top: 70px; }
     /* Inbox layout: threads beside the chat on desktop, stacked on phones */
     .inbox { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: .9rem; align-items: start; }
     .threads { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; max-height: 560px; overflow-y: auto; }
@@ -121,6 +126,15 @@
     </div>
   </header>
 
+  <!-- Admin menu: shown only when an admin is signed in -->
+  <nav class="dash-nav hidden" id="dashNav" aria-label="Dashboard sections">
+    <a href="#visitors">Visitors</a>
+    <a href="#inbox">Messages</a>
+    <a href="#settings">Store settings</a>
+    <a href="#support-settings">Support</a>
+    <a href="#items">Items</a>
+  </nav>
+
   <main>
     <!-- ===================== A. SIGN-IN ===================== -->
     <section id="loginView" class="card login hidden" aria-labelledby="loginTitle">
@@ -140,7 +154,7 @@
     <div id="adminView" class="hidden">
 
       <!-- B1. Store settings -->
-      <section class="card" aria-labelledby="settingsTitle">
+      <section class="card" id="settings" aria-labelledby="settingsTitle">
         <h2 id="settingsTitle">Store settings</h2>
         <form id="settingsForm">
           <div class="grid2">
@@ -167,7 +181,7 @@
           </div>
 
           <!-- B2. Customer support settings (saved with the store settings) -->
-          <h3 style="margin: 1.4rem 0 0; font-size: 1rem;">Customer support widget</h3>
+          <h3 id="support-settings" style="margin: 1.4rem 0 0; font-size: 1rem;">Customer support widget</h3>
           <div class="grid2">
             <div><label for="sp_enabled">Show support widget</label>
               <select id="sp_enabled"><option value="true">Yes</option><option value="false">No</option></select></div>
@@ -190,7 +204,7 @@
       </section>
 
       <!-- B3. Support messages -->
-      <section class="card" aria-labelledby="inboxTitle">
+      <section class="card" id="inbox" aria-labelledby="inboxTitle">
         <div class="row" style="justify-content: space-between;">
           <h2 id="inboxTitle" style="margin: 0;">Support messages</h2>
           <button class="ghost" type="button" id="msgsRefresh">Refresh</button>
@@ -210,7 +224,7 @@
       </section>
 
       <!-- B3b. Visitors (analytics) -->
-      <section class="card" aria-labelledby="visitorsTitle">
+      <section class="card" id="visitors" aria-labelledby="visitorsTitle">
         <div class="row" style="justify-content: space-between;">
           <h2 id="visitorsTitle" style="margin: 0;">Visitors</h2>
           <div class="row">
@@ -238,7 +252,7 @@
       </section>
 
       <!-- B4. Items -->
-      <section class="card" aria-labelledby="formTitle">
+      <section class="card" id="items" aria-labelledby="formTitle">
         <h2 id="formTitle">Add an item</h2>
         <form id="productForm">
           <input type="hidden" id="editId">
