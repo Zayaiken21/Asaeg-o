@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <!-- Always open at the top on refresh. Pages with a #section link keep their jump. -->
+  <script>
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    if (!location.hash) window.addEventListener('load', function () { window.scrollTo(0, 0); });
+  </script>
   <!-- =====================================================================
        index.html: the storefront page
        Structure

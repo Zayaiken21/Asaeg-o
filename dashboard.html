@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <!-- Always open at the top on refresh. A #section link still jumps to its section. -->
+  <script>
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    if (!location.hash) window.addEventListener('load', function () { window.scrollTo(0, 0); });
+  </script>
   <!-- =====================================================================
        dashboard.html: admin sign-in and store manager
        Structure
