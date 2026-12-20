@@ -988,6 +988,25 @@ dialog[open] { animation: dialog-in .5s var(--ease-out) both; }
   contain-intrinsic-size: auto 720px;
 }
 
+/* 20  No sideways scrolling: everything decorative is clipped at the screen edges */
+html, body { overflow-x: hidden; overflow-x: clip; max-width: 100%; }
+.hero, .stage { overflow: hidden; overflow: clip; }
+.skip-link { position: absolute; }
+@media (max-width: 480px) {
+  .brand-store { display: none; }
+  .site-nav { gap: .5rem; }
+  .site-nav a:not(.admin-nav-link) { font-size: .9rem; }
+  .admin-nav-link { padding: .3rem .55rem; font-size: .85rem; }
+  .account-btn { padding: .4rem .6rem; font-size: .85rem; }
+}
+
+@media (max-width: 400px) {
+  .header-row { gap: .35rem; }
+  .site-nav { gap: .35rem; }
+  .admin-nav-link { padding: .3rem .45rem; }
+  .account-btn { padding: .4rem .5rem; }
+}
+
 /* 16  Reduced motion: no movement, the content still shows */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
