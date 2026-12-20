@@ -327,11 +327,12 @@ h1, h2, h3 { line-height: 1.2; }
   gap: 1.1rem;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
-  padding: .4rem .2rem 1.1rem;
+  padding: .4rem calc((100% - min(270px, 80vw)) / 2) 1.1rem;
+  scroll-padding-inline: calc((100% - min(270px, 80vw)) / 2);
   scrollbar-width: thin;
   list-style: none;
 }
-.rail > li { flex: 0 0 min(270px, 80vw); scroll-snap-align: start; }
+.rail > li { flex: 0 0 min(270px, 80vw); scroll-snap-align: center; }
 
 /* 07  Shop controls */
 .controls { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-bottom: .9rem; }
@@ -1060,4 +1061,12 @@ html, body { overflow-x: hidden; overflow-x: clip; max-width: 100%; }
 /* 22  Header buttons stay on one line */
 .account-btn, .admin-link-btn, .nav-link, .site-nav a {
   white-space: nowrap;
+}
+
+/* 23  Phone layout is centred: hero, section heads and the featured rail */
+@media (max-width: 640px) {
+  .hero-copy { text-align: center; }
+  .hero-copy .cta-row { justify-content: center; }
+  .section-head { justify-content: center; text-align: center; }
+  .section-head .arrows { width: 100%; justify-content: center; }
 }
