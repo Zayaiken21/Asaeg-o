@@ -53,6 +53,26 @@
     .hero { position: relative; overflow: hidden; color: #fff; padding: 3.25rem 0 4.5rem; background: radial-gradient(60% 80% at 85% 0%, rgba(103,232,249,.3), transparent 60%), linear-gradient(120deg, var(--navy-deep), var(--navy) 40%, var(--blue) 75%, var(--sky)); }
     .hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 48px; background: var(--paper); clip-path: polygon(0 100%, 100% 0, 100% 100%); }
     .hero .wrap { position: relative; z-index: 1; }
+
+    /* 3D showcase: featured items float in depth and follow the pointer */
+    .hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 2rem; align-items: center; }
+    @media (max-width: 899px) { .hero-grid { grid-template-columns: 1fr; } }
+    .stage { display: none; position: relative; height: 380px; perspective: 1400px; perspective-origin: 50% 35%; }
+    @media (min-width: 900px) { .stage { display: block; } }
+    .stage[hidden] { display: none !important; }
+    .stage::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: 8px; height: 40px; background: radial-gradient(closest-side, rgba(2,8,23,.55), transparent); filter: blur(6px); }
+    .stage-inner { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(calc(var(--py, 0) * -14deg)) rotateY(calc(var(--px, 0) * 18deg)); transition: transform .5s cubic-bezier(.2,.7,.2,1); }
+    .slab { position: absolute; left: 50%; top: 50%; width: 240px; padding: 12px 12px 14px; border-radius: 18px; background: #fff; color: var(--ink); transform-style: preserve-3d; transition: transform .6s cubic-bezier(.2,.7,.2,1), filter .4s ease; box-shadow: 0 1px 0 #cbd5e1, 0 2px 0 #cbd5e1, 0 3px 0 #b6c6dc, 0 26px 40px rgba(2,8,23,.4); }
+    .slab.s0 { transform: translate(-50%, -50%) translateZ(90px); z-index: 3; }
+    .slab.s1 { transform: translate(calc(-50% - 190px), -40%) translateZ(-40px) rotateY(26deg) scale(.88); z-index: 2; filter: saturate(.9); }
+    .slab.s2 { transform: translate(calc(-50% + 190px), -40%) translateZ(-40px) rotateY(-26deg) scale(.88); z-index: 2; filter: saturate(.9); }
+    .slab-media { aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; background: linear-gradient(135deg, #e0ecff, #c7dcfb); display: grid; place-items: center; font-weight: 900; font-size: 2rem; color: var(--blue); transform: translateZ(30px); }
+    .slab-media img { width: 100%; height: 100%; object-fit: cover; }
+    .slab-name { font-weight: 800; font-size: .95rem; margin: .6rem .2rem .1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transform: translateZ(20px); }
+    .slab .stock { margin: 0 .2rem; font-size: .8rem; }
+    .slab-row { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: .5rem .2rem 0; transform: translateZ(24px); }
+    .slab-row .price { font-size: 1.2rem; }
+    .slab .slab-buy { min-height: 40px; width: auto; margin: 0; padding: .4rem .9rem; font-size: .92rem; }
     .orb { position: absolute; border-radius: 50%; pointer-events: none; filter: blur(30px); opacity: .5; background: radial-gradient(circle at 30% 30%, #a5f3fc, rgba(59,130,246,.4) 60%, transparent 70%); animation: floatOrb 16s ease-in-out infinite; }
     .orb.o1 { width: 280px; height: 280px; right: -60px; top: -80px; }
     .orb.o2 { width: 200px; height: 200px; left: -70px; bottom: 40px; animation-duration: 20s; animation-delay: -6s; }
@@ -62,8 +82,9 @@
     .hero .lead { font-size: 1.1rem; color: #dbeafe; max-width: 56ch; }
     .cta-row { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
     .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; font: inherit; font-weight: 800; font-size: 1rem; text-decoration: none; cursor: pointer; min-height: 48px; padding: .8rem 1.35rem; border-radius: 12px; border: 0; transition: transform .15s ease, box-shadow .2s ease, background-color .2s ease; }
-    .btn-light { color: var(--navy); background: #fff; box-shadow: 0 8px 24px rgba(2,8,23,.3); }
-    .btn-light:hover { transform: translateY(-1px); }
+    .btn-light { color: var(--navy); background: #fff; box-shadow: 0 5px 0 #94a3b8, 0 14px 26px rgba(2,8,23,.35); transition: transform .12s ease, box-shadow .12s ease; }
+    .btn-light:hover { transform: translateY(-1px); box-shadow: 0 6px 0 #94a3b8, 0 18px 30px rgba(2,8,23,.4); }
+    .btn-light:active { transform: translateY(4px); box-shadow: 0 1px 0 #94a3b8, 0 4px 10px rgba(2,8,23,.3); }
     .btn-ghost { color: #fff; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.45); }
     .btn-ghost:hover { background: rgba(255,255,255,.2); }
 
@@ -109,9 +130,11 @@
 
     /* Product cards */
     .grid { display: grid; gap: 1.2rem; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); list-style: none; }
-    .card { display: flex; flex-direction: column; height: 100%; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); transition: transform .2s ease, box-shadow .25s ease; }
-    .card:hover { transform: translateY(-3px); box-shadow: var(--shadow-hover); }
-    .media { position: relative; aspect-ratio: 4 / 3; background: linear-gradient(135deg, #e0ecff, #c7dcfb); display: grid; place-items: center; color: var(--blue); font-weight: 900; font-size: 2.4rem; }
+    .card { position: relative; display: flex; flex-direction: column; height: 100%; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 1px 0 #d6e2f3, 0 2px 0 #d6e2f3, 0 14px 26px rgba(15,23,42,.1); transform-style: preserve-3d; transform: perspective(900px) translateY(var(--lift, 0px)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .35s cubic-bezier(.2,.7,.2,1), box-shadow .3s ease; will-change: transform; }
+    .card:hover { --lift: -6px; box-shadow: 0 1px 0 #cfdcef, 0 2px 0 #cfdcef, 0 30px 46px rgba(37,99,235,.2); }
+    .glare { position: absolute; inset: 0; border-radius: var(--radius); background: radial-gradient(circle at var(--gx, 50%) var(--gy, 0%), rgba(255,255,255,.55), transparent 55%); opacity: 0; transition: opacity .3s ease; pointer-events: none; z-index: 3; }
+    .card:hover .glare { opacity: 1; }
+    .media { position: relative; aspect-ratio: 4 / 3; border-radius: var(--radius) var(--radius) 0 0; overflow: hidden; background: linear-gradient(135deg, #e0ecff, #c7dcfb); display: grid; place-items: center; color: var(--blue); font-weight: 900; font-size: 2.4rem; transform: translateZ(28px); }
     .media img { width: 100%; height: 100%; object-fit: cover; }
     .tag { position: absolute; top: .7rem; left: .7rem; font-size: .75rem; font-weight: 800; padding: .25rem .6rem; border-radius: 999px; background: #fff; color: var(--ink); box-shadow: 0 2px 8px rgba(15,23,42,.15); }
     .body { padding: 1rem 1.05rem 1.1rem; display: flex; flex-direction: column; gap: .4rem; flex: 1; }
@@ -123,8 +146,9 @@
     .stock.low { color: var(--warn); }
     .stock.out { color: var(--bad); }
     .card-actions { margin-top: auto; display: grid; gap: .4rem; padding-top: .5rem; }
-    .buy { font: inherit; font-weight: 850; font-size: 1rem; cursor: pointer; min-height: 48px; color: #fff; border: 0; border-radius: 12px; background: linear-gradient(90deg, var(--blue), var(--blue-mid)); box-shadow: 0 6px 16px rgba(37,99,235,.3); transition: filter .2s ease, transform .15s ease; }
-    .buy:hover { filter: brightness(1.07); transform: translateY(-1px); }
+    .buy { font: inherit; font-weight: 850; font-size: 1rem; cursor: pointer; min-height: 48px; color: #fff; border: 0; border-radius: 12px; background: linear-gradient(90deg, var(--blue), var(--blue-mid)); box-shadow: 0 6px 0 #1e3a8a, 0 12px 20px rgba(37,99,235,.3); transition: transform .12s ease, box-shadow .12s ease, filter .2s ease; }
+    .buy:hover { filter: brightness(1.07); transform: translateY(-1px); box-shadow: 0 7px 0 #1e3a8a, 0 16px 26px rgba(37,99,235,.36); }
+    .buy:active { transform: translateY(5px); box-shadow: 0 1px 0 #1e3a8a, 0 4px 8px rgba(37,99,235,.25); }
     .buy:disabled { background: #cbd5e1; color: #334155; box-shadow: none; cursor: not-allowed; transform: none; filter: none; }
     .view { font-size: .86rem; text-align: center; font-weight: 700; }
     .empty { grid-column: 1 / -1; text-align: center; padding: 2.5rem 1rem; background: #fff; border: 1px dashed #b8cbe6; border-radius: var(--radius); color: var(--ink-soft); font-weight: 600; }
@@ -227,7 +251,8 @@
   <section class="hero" id="top" aria-labelledby="page-title">
     <span class="orb o1" aria-hidden="true"></span>
     <span class="orb o2" aria-hidden="true"></span>
-    <div class="wrap">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
       <p class="eyebrow" id="heroEyebrow">Asaeg-o Store</p>
       <h1 id="page-title"><span id="heroTitle">Pre-loved and new items, clearly priced</span></h1>
       <p class="lead" id="heroLead">Each item shows its condition, price and stock before you buy.</p>
@@ -253,6 +278,10 @@
           <span>Listed publicly<small>Items also appear on eBay and Facebook Marketplace</small></span>
         </li>
       </ul>
+      </div>
+      <div class="stage" id="stage" aria-label="Featured items">
+        <div class="stage-inner" id="stageInner"></div>
+      </div>
     </div>
   </section>
 
@@ -539,6 +568,11 @@
       const li = document.createElement('li');
       const card = document.createElement('article');
       card.className = 'card';
+      const glare = document.createElement('span');
+      glare.className = 'glare';
+      glare.setAttribute('aria-hidden', 'true');
+      card.appendChild(glare);
+      attachTilt(card);
 
       const media = document.createElement('div');
       media.className = 'media';
@@ -604,6 +638,92 @@
     function revealSoon(el) {
       if (!revealObserver) { el.classList.add('in'); return; }
       revealObserver.observe(el);
+    }
+
+    // ---------- 3D and motion (only for mouse users who did not ask for reduced motion) ----------
+    const canTilt = !!(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches) && !reduceMotion;
+
+    function attachTilt(card) {
+      if (!canTilt) return;
+      card.addEventListener('pointermove', (e) => {
+        const r = card.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width;
+        const y = (e.clientY - r.top) / r.height;
+        card.style.setProperty('--ry', ((x - 0.5) * 14).toFixed(2) + 'deg');
+        card.style.setProperty('--rx', ((0.5 - y) * 12).toFixed(2) + 'deg');
+        card.style.setProperty('--gx', (x * 100).toFixed(1) + '%');
+        card.style.setProperty('--gy', (y * 100).toFixed(1) + '%');
+      });
+      card.addEventListener('pointerleave', () => {
+        card.style.setProperty('--rx', '0deg');
+        card.style.setProperty('--ry', '0deg');
+      });
+    }
+
+    // Hero showcase: up to three featured items floating in depth, each with a Buy button.
+    function renderStage() {
+      const stage = $('stage');
+      const inner = $('stageInner');
+      inner.replaceChildren();
+      const items = featuredItems().slice(0, 3);
+      stage.hidden = items.length === 0;
+      items.forEach((item, i) => {
+        const slab = document.createElement('div');
+        slab.className = 'slab s' + i;
+
+        const media = document.createElement('div');
+        media.className = 'slab-media';
+        if (item.image) {
+          const img = document.createElement('img');
+          img.src = item.image; img.alt = item.title; img.decoding = 'async';
+          media.appendChild(img);
+        } else {
+          media.textContent = (item.title || '?').charAt(0).toUpperCase();
+          media.setAttribute('aria-hidden', 'true');
+        }
+
+        const name = document.createElement('div');
+        name.className = 'slab-name';
+        name.textContent = item.title;
+
+        const stock = stockInfo(item.quantity);
+        const st = document.createElement('div');
+        st.className = 'stock ' + stock.cls;
+        st.textContent = stock.text;
+
+        const row = document.createElement('div');
+        row.className = 'slab-row';
+        const price = document.createElement('span');
+        price.className = 'price';
+        price.textContent = money(item.price);
+        const buy = document.createElement('button');
+        buy.type = 'button';
+        buy.className = 'buy slab-buy';
+        buy.textContent = stock.out ? 'Sold out' : 'Buy now';
+        buy.disabled = stock.out;
+        buy.setAttribute('aria-label', (stock.out ? 'Sold out: ' : 'Buy now: ') + item.title);
+        buy.addEventListener('click', () => openCheckout(item));
+        row.append(price, buy);
+
+        slab.append(media, name, st, row);
+        inner.appendChild(slab);
+      });
+    }
+
+    // The showcase follows the pointer across the hero, adding depth.
+    function setupStageParallax() {
+      if (!canTilt) return;
+      const hero = $('top');
+      const inner = $('stageInner');
+      hero.addEventListener('pointermove', (e) => {
+        const r = hero.getBoundingClientRect();
+        inner.style.setProperty('--px', ((e.clientX - r.left) / r.width - 0.5).toFixed(3));
+        inner.style.setProperty('--py', ((e.clientY - r.top) / r.height - 0.5).toFixed(3));
+      });
+      hero.addEventListener('pointerleave', () => {
+        inner.style.setProperty('--px', '0');
+        inner.style.setProperty('--py', '0');
+      });
     }
 
     // Items are drawn in small batches so the page stays light.
@@ -962,6 +1082,8 @@
         setupLoadMore();
         injectJsonLd();
         render();
+        renderStage();
+        setupStageParallax();
         setupAccount();
       } catch (err) {
         showMessage('Items could not be loaded. Please refresh the page.');
