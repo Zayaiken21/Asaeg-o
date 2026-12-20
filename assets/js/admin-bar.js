@@ -140,18 +140,11 @@
     var dash = el('a', 'ai-head-link', 'Dashboard');
     dash.href = DASHBOARD;
 
-    var out = el('button', 'ai-head-btn', 'Sign out');
-    out.type = 'button';
-    out.addEventListener('click', async function () {
-      await sb.auth.signOut();
-      location.reload();
-    });
-
     var close = el('button', 'ai-icon', '\u00d7');
     close.type = 'button';
     close.setAttribute('aria-label', 'Close customer chats');
     close.addEventListener('click', function () { setPanelOpen(false); });
-    head.append(countLabel, dash, out, close);
+    head.append(countLabel, dash, close);
 
     var nav = el('div', 'ai-nav');
     var prev = el('button', 'ai-arrow', '\u2039');
@@ -268,6 +261,18 @@
     return item;
   }
 
+  /* Dashboard link beside Shop, added only for a signed-in admin.
+     Security comes from Supabase sign-in and row-level rules, not from
+     hiding this link: the dashboard shows no data without an admin session. */
+  function addDashboardLink() {
+    var shop = document.querySelector('.site-nav a[href="#shop"]');
+    if (!shop || document.getElementById('adminNavLink')) return;
+    var link = el('a', 'admin-nav-link', 'Dashboard');
+    link.id = 'adminNavLink';
+    link.href = DASHBOARD;
+    shop.insertAdjacentElement('afterend', link);
+  }
+
   /* ---------- 6. Start-up ---------- */
   async function start() {
     if (!configured()) return;
@@ -278,6 +283,7 @@
       if (!session || !(await isAdmin(session.user))) return;
 
       document.body.classList.add('is-admin');
+      addDashboardLink();
       buildPanel();
       await refresh();
       setInterval(refresh, REFRESH_MS);
