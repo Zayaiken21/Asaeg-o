@@ -127,6 +127,7 @@
         if (!c) throw new Error('not-configured');
         const { error } = await c.from('support_messages').insert(record);
         if (error) throw error;
+        if (window.AsaegAnalytics) window.AsaegAnalytics.track('support', 'message sent');
         form.reset();
         setStatus(record.forward_email
           ? 'Thank you. Your message was sent. We will reply by email and send a copy to you.'

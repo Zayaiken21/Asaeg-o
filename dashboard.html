@@ -69,7 +69,47 @@
     .bubble-text { white-space: pre-wrap; margin: .5rem 0; line-height: 1.5; }
     .bubble-foot { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; font-size: .82rem; color: var(--ink-soft); }
     .bubble-foot button { margin: 0; padding: .35rem .7rem; font-size: .82rem; }
-    .bubble-foot .spacer { flex: 1; }
+    /* Inbox layout: threads beside the chat on desktop, stacked on phones */
+    .inbox { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: .9rem; align-items: start; }
+    .threads { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; max-height: 560px; overflow-y: auto; }
+    .thread-btn { width: 100%; text-align: left; margin: 0; padding: .7rem .8rem; border-radius: 12px; background: #fff; color: var(--ink); border: 1px solid var(--line); }
+    .thread-btn[aria-pressed="true"] { border-color: var(--blue-mid); background: #f0f6ff; box-shadow: 0 0 0 2px rgba(37, 99, 235, .18); }
+    .thread-name { display: block; font-weight: 800; }
+    .thread-meta { display: block; margin-top: .15rem; font-size: .8rem; font-weight: 500; color: var(--ink-soft); overflow-wrap: anywhere; }
+    .thread-pane { min-width: 0; }
+    .thread-head { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; flex-wrap: wrap; margin-bottom: .5rem; }
+    .bubble { background: #fff; border-left: 4px solid var(--blue-mid); border-radius: 12px; padding: .8rem 1rem; box-shadow: 0 4px 12px rgba(15, 23, 42, .06); max-width: 720px; }
+    .bubble.is-handled { border-left-color: #94a3b8; opacity: .75; }
+    .bubble-head { display: flex; justify-content: space-between; gap: .6rem; flex-wrap: wrap; font-size: .85rem; color: var(--ink-soft); }
+    .bubble-status { font-weight: 800; color: var(--blue); }
+    .bubble.is-handled .bubble-status { color: var(--ink-soft); }
+    .bubble-text { white-space: pre-wrap; margin: .5rem 0; line-height: 1.5; overflow-wrap: anywhere; }
+    .bubble-foot { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; font-size: .82rem; color: var(--ink-soft); }
+    .bubble-foot button { margin: 0; padding: .4rem .75rem; font-size: .82rem; }
+    .bubble-details { flex: 1 1 auto; min-width: 0; }
+    /* Visitors panel */
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .7rem; margin: .8rem 0; }
+    .stat { background: linear-gradient(180deg, #eaf2ff, #fff); border: 1px solid var(--line); border-radius: 12px; padding: .8rem; }
+    .stat-num { font-size: 1.5rem; font-weight: 900; color: var(--blue); }
+    .stat-label { font-size: .82rem; color: var(--ink-soft); }
+    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .card h3 { font-size: .98rem; margin: 1rem 0 .3rem; }
+    .table-wrap { overflow-x: auto; }
+    /* Phones: stack threads above the chat, bigger touch targets */
+    @media (max-width: 760px) {
+      main { padding: 0 .9rem 2.5rem; }
+      .card { padding: 1rem; }
+      .split { grid-template-columns: 1fr; }
+      .inbox { grid-template-columns: 1fr; }
+      .threads { flex-direction: row; overflow-x: auto; overflow-y: hidden; max-height: none; padding-bottom: .3rem; }
+      .thread-btn { min-width: 210px; min-height: 52px; }
+      .chat { max-height: 62vh; padding: .6rem; }
+      .bubble { max-width: 100%; padding: .7rem .8rem; }
+      .bubble-text { font-size: .96rem; }
+      .bubble-foot { font-size: .8rem; }
+      .bubble-foot button { flex: 1 1 calc(50% - .3rem); min-height: 42px; font-size: .9rem; }
+      .bubble-details { flex-basis: 100%; }
+    }
   </style>
 </head>
 <body>
@@ -157,7 +197,44 @@
         </div>
         <div class="msg" id="msgsMsg" role="status"></div>
         <p class="hint">Only admins see this inbox. Messages are deleted 24 hours after they arrive, unless the sender asked for an email copy.</p>
-        <div class="chat" id="messages" aria-live="polite"></div>
+        <div class="inbox">
+          <ul class="threads" id="threads" aria-label="Customer conversations"></ul>
+          <div class="thread-pane">
+            <div class="thread-head">
+              <strong id="threadTitle">No conversation selected</strong>
+              <span class="hint" id="threadMeta"></span>
+            </div>
+            <div class="chat" id="messages" aria-live="polite"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- B3b. Visitors (analytics) -->
+      <section class="card" aria-labelledby="visitorsTitle">
+        <div class="row" style="justify-content: space-between;">
+          <h2 id="visitorsTitle" style="margin: 0;">Visitors</h2>
+          <div class="row">
+            <select id="rangeDays" style="width: auto;">
+              <option value="7">Last 7 days</option>
+              <option value="30" selected>Last 30 days</option>
+              <option value="90">Last 90 days</option>
+            </select>
+            <button class="ghost" type="button" id="analyticsRefresh">Refresh</button>
+          </div>
+        </div>
+        <p class="hint">All times are New York time (Eastern). Visits count page loads, not unique people, because the store does not use cookies.</p>
+        <div class="msg" id="analyticsMsg" role="status"></div>
+        <div class="stats" id="stats"></div>
+        <div class="split">
+          <div><h3>Visits per day</h3><div id="daily"></div></div>
+          <div><h3>Where visitors came from</h3><div id="sources"></div></div>
+        </div>
+        <div class="split">
+          <div><h3>Time spent per section</h3><div id="sections"></div></div>
+          <div><h3>Clicks</h3><div id="clicks"></div></div>
+        </div>
+        <h3>Recent activity</h3>
+        <div class="table-wrap" id="recent"></div>
       </section>
 
       <!-- B4. Items -->

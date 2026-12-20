@@ -5,9 +5,10 @@
    3. Sign in and sign out
    4. Store settings (text and featured items)
    5. Customer support settings
-   6. Support inbox (admins only, chat view)
+   6. Customer messages inbox (admins only, one thread per customer)
    7. Items (add, edit, delete, photos)
-   8. Start-up
+   8. Visitors (analytics, New York time)
+   9. Start-up
    Requires: config.js (window.ASAEG_CONFIG), Supabase JS, dashboard.html IDs
    ===================================================================== */
 (function () {
@@ -38,11 +39,6 @@
     return fallback;
   }
 
-  function formatDate(value) {
-    var d = new Date(value);
-    return isNaN(d) ? '' : d.toLocaleString();
-  }
-
   function cell(text, className) {
     var td = document.createElement('td');
     td.textContent = text || '';
@@ -70,7 +66,7 @@
     var session = (await sb.auth.getSession()).data.session;
     if (session && await isAdmin(session.user)) {
       show('admin');
-      await Promise.all([loadSettings(), loadMessages(), loadRows()]);
+      await Promise.all([loadSettings(), loadMessages(), loadRows(), loadVisitors()]);
     } else {
       if (session) await sb.auth.signOut();
       show('login');
@@ -157,24 +153,27 @@
     };
   }
 
-  /* ---------- 6. Support inbox (admins only, chat view) ----------
-     Visitors' messages are kept for 24 hours. A message whose sender asked
-     for an email copy is kept until it is emailed. The scheduled cleanup in
-     schema.sql deletes the rest. This view hides anything already expired. */
-  async function loadMessages() {
-    var chat = $('messages');
-    chat.replaceChildren();
-    var res = await sb.from('support_messages')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(INBOX_LIMIT);
-    if (res.error) { setMsg('msgsMsg', 'Could not load messages: ' + res.error.message, true); return; }
+  /* ---------- 6. Customer messages inbox (admins only) ----------
+     Each customer is one thread, so you see every conversation side by side.
+     This is a read-and-manage view: there is no reply box here. Replies go
+     out from your own email. Visitors' messages are kept for 24 hours unless
+     the sender asked for an email copy. */
+  var threads = {};
+  var activeKey = null;
 
-    var now = new Date();
-    var live = res.data.filter(function (row) { return isLive(row, now); }).reverse();
-    setMsg('msgsMsg', live.length ? '' : 'No messages right now.', false);
-    live.forEach(function (row) { chat.appendChild(buildBubble(row, now)); });
-    chat.scrollTop = chat.scrollHeight;
+  function threadKey(row) {
+    return String(row.email || '').trim().toLowerCase() || String(row.id);
+  }
+
+  // Input rows arrive newest first, so each thread's messages stay newest first.
+  function groupThreads(rows) {
+    var map = {};
+    rows.forEach(function (row) {
+      var key = threadKey(row);
+      if (!map[key]) map[key] = { key: key, name: row.name || 'Customer', email: row.email || '', messages: [] };
+      map[key].messages.push(row);
+    });
+    return map;
   }
 
   function isLive(row, now) {
@@ -190,18 +189,86 @@
     return 'Deleted in ' + hours + 'h ' + minutes + 'm';
   }
 
+  async function loadMessages() {
+    var res = await sb.from('support_messages')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(INBOX_LIMIT);
+    if (res.error) { setMsg('msgsMsg', 'Could not load messages: ' + res.error.message, true); return; }
+
+    var now = new Date();
+    threads = groupThreads(res.data.filter(function (row) { return isLive(row, now); }));
+    var keys = Object.keys(threads);
+    if (!keys.length) activeKey = null;
+    else if (!activeKey || !threads[activeKey]) activeKey = keys[0];
+
+    setMsg('msgsMsg', keys.length ? '' : 'No customer messages right now.', false);
+    renderThreads(now);
+    renderThread(now);
+  }
+
+  function renderThreads(now) {
+    var list = $('threads');
+    list.replaceChildren();
+    Object.keys(threads).forEach(function (key) {
+      var t = threads[key];
+      var latest = t.messages[0];
+      var open = t.messages.filter(function (m) { return !m.handled; }).length;
+      var count = t.messages.length + (t.messages.length === 1 ? ' message' : ' messages');
+
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'thread-btn';
+      btn.setAttribute('aria-pressed', String(key === activeKey));
+
+      var name = document.createElement('span');
+      name.className = 'thread-name';
+      name.textContent = t.name;
+      var meta = document.createElement('span');
+      meta.className = 'thread-meta';
+      meta.textContent = [t.email, count, open + ' open', timeLeft(latest, now)].filter(Boolean).join(' | ');
+
+      btn.append(name, meta);
+      btn.addEventListener('click', function () {
+        activeKey = key;
+        var current = new Date();
+        renderThreads(current);
+        renderThread(current);
+      });
+      var li = document.createElement('li');
+      li.appendChild(btn);
+      list.appendChild(li);
+    });
+  }
+
+  function renderThread(now) {
+    var chat = $('messages');
+    chat.replaceChildren();
+    var t = threads[activeKey];
+    if (!t) {
+      $('threadTitle').textContent = 'No conversation selected';
+      $('threadMeta').textContent = '';
+      return;
+    }
+    $('threadTitle').textContent = t.name;
+    $('threadMeta').textContent = t.email + ' | Oldest first | Reply from your own email';
+    t.messages.slice().reverse().forEach(function (row) { chat.appendChild(buildBubble(row, now)); });
+    chat.scrollTop = chat.scrollHeight;
+  }
+
   function buildBubble(row, now) {
     var item = document.createElement('article');
     item.className = 'bubble' + (row.handled ? ' is-handled' : '');
 
     var head = document.createElement('header');
     head.className = 'bubble-head';
-    var who = document.createElement('strong');
-    who.textContent = row.name || 'Customer';
     var when = document.createElement('time');
     when.dateTime = row.created_at;
-    when.textContent = formatDate(row.created_at);
-    head.append(who, when);
+    when.textContent = formatNY(row.created_at);
+    var status = document.createElement('span');
+    status.className = 'bubble-status';
+    status.textContent = row.handled ? 'Handled' : 'Open';
+    head.append(when, status);
 
     var body = document.createElement('p');
     body.className = 'bubble-text';
@@ -210,12 +277,8 @@
     var foot = document.createElement('footer');
     foot.className = 'bubble-foot';
     var details = document.createElement('span');
-    var parts = [row.email || '', timeLeft(row, now)];
-    if (row.handled) parts.push('Handled');
-    details.textContent = parts.filter(Boolean).join(' | ');
-    var spacer = document.createElement('span');
-    spacer.className = 'spacer';
-
+    details.className = 'bubble-details';
+    details.textContent = timeLeft(row, now) + (row.page_url ? ' | from a store page' : '');
     var toggle = Object.assign(document.createElement('button'), {
       type: 'button', className: 'ghost', textContent: row.handled ? 'Reopen' : 'Mark handled'
     });
@@ -223,7 +286,7 @@
     var del = Object.assign(document.createElement('button'), { type: 'button', className: 'danger', textContent: 'Delete' });
     del.addEventListener('click', function () { removeMessage(row); });
 
-    foot.append(details, spacer, toggle, del);
+    foot.append(details, toggle, del);
     item.append(head, body, foot);
     return item;
   }
@@ -363,14 +426,167 @@
     loadRows();
   }
 
-  /* ---------- 8. Start-up ---------- */
+  /* ---------- 8. Visitors (analytics, New York time) ---------- */
+  var NY_ZONE = 'America/New_York';
+  var nyDayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: NY_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
+  var nyStampFormat = new Intl.DateTimeFormat('en-US', {
+    timeZone: NY_ZONE, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short'
+  });
+  var EVENT_ROW_LIMIT = 5000;
+  var SERVER_ROW_CAP = 1000;   // the database returns at most this many rows per request by default
+  var CLICK_KINDS = ['link', 'buy', 'checkout', 'support'];
+
+  function formatNY(value) {
+    var d = new Date(value);
+    return isNaN(d) ? '' : nyStampFormat.format(d);
+  }
+
+  function durationText(total) {
+    var s = Math.round(total);
+    return Math.floor(s / 60) + 'm ' + (s % 60) + 's';
+  }
+
+  function tally(list, keyFn) {
+    var map = {};
+    list.forEach(function (item) {
+      var key = keyFn(item);
+      map[key] = (map[key] || 0) + 1;
+    });
+    return map;
+  }
+
+  function topEntries(map, limit) {
+    return Object.keys(map)
+      .map(function (key) { return [key, map[key]]; })
+      .sort(function (a, b) { return b[1] - a[1]; })
+      .slice(0, limit);
+  }
+
+  function renderStats(pairs) {
+    var host = $('stats');
+    host.replaceChildren();
+    pairs.forEach(function (pair) {
+      var box = document.createElement('div');
+      box.className = 'stat';
+      var num = document.createElement('div');
+      num.className = 'stat-num';
+      num.textContent = String(pair[1]);
+      var label = document.createElement('div');
+      label.className = 'stat-label';
+      label.textContent = pair[0];
+      box.append(num, label);
+      host.appendChild(box);
+    });
+  }
+
+  function renderTable(id, headers, rows) {
+    var host = $(id);
+    host.replaceChildren();
+    if (!rows.length) {
+      var empty = document.createElement('p');
+      empty.className = 'hint';
+      empty.textContent = 'No data yet.';
+      host.appendChild(empty);
+      return;
+    }
+    var table = document.createElement('table');
+    var head = document.createElement('tr');
+    headers.forEach(function (h) {
+      var th = document.createElement('th');
+      th.textContent = h;
+      head.appendChild(th);
+    });
+    var thead = document.createElement('thead');
+    thead.appendChild(head);
+    var tbody = document.createElement('tbody');
+    rows.forEach(function (values) {
+      var tr = document.createElement('tr');
+      values.forEach(function (v) { tr.appendChild(cell(String(v))); });
+      tbody.appendChild(tr);
+    });
+    table.append(thead, tbody);
+    host.appendChild(table);
+  }
+
+  async function loadVisitors() {
+    var days = Number($('rangeDays').value) || 30;
+    var since = new Date(Date.now() - days * 86400000).toISOString();
+    setMsg('analyticsMsg', 'Loading...', false);
+    var res = await sb.from('site_events')
+      .select('*')
+      .gte('created_at', since)
+      .order('created_at', { ascending: false })
+      .limit(EVENT_ROW_LIMIT);
+    if (res.error) { setMsg('analyticsMsg', 'Could not load visitor data: ' + res.error.message, true); return; }
+
+    var rows = res.data;
+    setMsg('analyticsMsg', rows.length >= SERVER_ROW_CAP
+      ? 'Showing the most recent ' + rows.length + ' events. Totals may be partial for this range.'
+      : '', false);
+
+    var views = rows.filter(function (r) { return r.kind === 'view'; });
+    var clicks = rows.filter(function (r) { return CLICK_KINDS.indexOf(r.kind) !== -1; });
+    var totalSeconds = rows
+      .filter(function (r) { return r.kind === 'time'; })
+      .reduce(function (sum, r) { return sum + (r.seconds || 0); }, 0);
+
+    renderStats([
+      ['Visits (page loads)', views.length],
+      ['Clicks', clicks.length],
+      ['Buy button clicks', rows.filter(function (r) { return r.kind === 'buy'; }).length],
+      ['Checkouts started', rows.filter(function (r) { return r.kind === 'checkout'; }).length],
+      ['Average time per visit', views.length ? durationText(totalSeconds / views.length) : '0m 0s']
+    ]);
+
+    var perDay = tally(views, function (r) { return nyDayFormat.format(new Date(r.created_at)); });
+    var dailyRows = [];
+    for (var i = 0; i < Math.min(days, 14); i++) {
+      var day = nyDayFormat.format(new Date(Date.now() - i * 86400000));
+      dailyRows.push([day, perDay[day] || 0]);
+    }
+    renderTable('daily', ['Day (New York)', 'Visits'], dailyRows);
+
+    renderTable('sources', ['Came from', 'Visits'],
+      topEntries(tally(views, function (r) { return r.source || 'direct'; }), 10));
+
+    var sectionTotals = {};
+    rows.forEach(function (r) {
+      if (r.kind !== 'section') return;
+      var s = sectionTotals[r.name] || (sectionTotals[r.name] = { seconds: 0, count: 0 });
+      s.seconds += r.seconds || 0;
+      s.count += 1;
+    });
+    renderTable('sections', ['Section', 'Total time', 'Average per visit'],
+      Object.keys(sectionTotals)
+        .sort(function (a, b) { return sectionTotals[b].seconds - sectionTotals[a].seconds; })
+        .map(function (name) {
+          var s = sectionTotals[name];
+          return [name, durationText(s.seconds), durationText(s.seconds / s.count)];
+        }));
+
+    renderTable('clicks', ['Click (type | target)', 'Count'],
+      topEntries(tally(clicks, function (r) { return r.kind + ' | ' + r.name; }), 15));
+
+    renderTable('recent', ['Time (New York)', 'Event', 'Name', 'Seconds', 'From'],
+      rows.slice(0, 25).map(function (r) {
+        return [formatNY(r.created_at), r.kind, r.name, r.seconds == null ? '' : r.seconds, r.source || ''];
+      }));
+  }
+
+  /* ---------- 9. Start-up ---------- */
   sb.auth.onAuthStateChange(function (event) {
     if (event === 'SIGNED_OUT') show('login');
   });
 
-  // Keep the inbox countdowns current while the dashboard is open.
+  $('rangeDays').addEventListener('change', loadVisitors);
+  $('analyticsRefresh').addEventListener('click', loadVisitors);
+
+  // Keep the inbox countdowns and visitor numbers current while the dashboard is open.
   setInterval(function () {
-    if (isAdminView()) loadMessages();
+    if (isAdminView()) {
+      loadMessages();
+      loadVisitors();
+    }
   }, INBOX_REFRESH_MS);
 
   enterIfAdmin();

@@ -160,3 +160,34 @@ create policy "admins delete support messages"
 --   1. In Authentication > Users, create your admin user (email and password).
 --   2. Copy its User UID and run:
 --      insert into public.admins (user_id) values ('PASTE-USER-UID-HERE');
+
+-- ---------- 7. Visitor analytics ----------
+-- Anonymous events only: visits, time per section, clicks. No names, emails,
+-- IP addresses or cookies. Admins read them in the dashboard. Kept 90 days.
+create table if not exists public.site_events (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  kind text not null check (kind in ('view', 'section', 'time', 'link', 'buy', 'checkout', 'support')),
+  name text not null check (char_length(name) between 1 and 200),
+  seconds integer check (seconds is null or seconds between 0 and 86400),
+  source text check (source is null or char_length(source) <= 200),
+  path text check (path is null or char_length(path) <= 300)
+);
+alter table public.site_events enable row level security;
+create index if not exists site_events_created_idx on public.site_events (created_at);
+
+create policy "anyone can record site events"
+  on public.site_events for insert
+  to anon, authenticated
+  with check (true);
+
+create policy "admins read site events"
+  on public.site_events for select
+  to authenticated
+  using (exists (select 1 from public.admins a where a.user_id = auth.uid()));
+
+select cron.schedule(
+  'purge-old-site-events',
+  '0 3 * * *',
+  $$delete from public.site_events where created_at < now() - interval '90 days'$$
+);

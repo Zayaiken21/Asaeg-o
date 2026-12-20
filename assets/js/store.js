@@ -451,6 +451,7 @@
   }
 
   function openCheckout(item) {
+    if (window.AsaegAnalytics) window.AsaegAnalytics.track('buy', item.id);
     state.selected = item;
     const stock = stockInfo(item.quantity);
 
@@ -511,6 +512,7 @@
     $('continue').addEventListener('click', () => {
       const choice = document.querySelector('input[name="pay"]:checked');
       if (!choice || !state.selected) return;
+      if (window.AsaegAnalytics) window.AsaegAnalytics.track('checkout', choice.value + ' | ' + state.selected.id);
       window.location.href = choice.value === 'stripe'
         ? state.selected.stripeLink
         : paypalUrl(state.selected);
