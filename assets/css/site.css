@@ -101,12 +101,13 @@ h1, h2, h3 { line-height: 1.2; }
 .brand-store { color: var(--cyan); }
 .brand-word {
   white-space: nowrap;
-  font-size: 1.2rem; font-weight: 900; letter-spacing: -.02em; line-height: 1;
-  background: linear-gradient(90deg, #67e8f9, #60a5fa, #e0f2fe, #4ade80, #67e8f9);
-  background-size: 300% 100%;
+  font-size: 1.45rem; font-weight: 900; letter-spacing: -.03em; line-height: 1.1;
+  padding: .1em .05em;
+  background: linear-gradient(90deg, #67e8f9, #60a5fa, #f0fdf4, #4ade80, #67e8f9);
+  background-size: 250% 100%;
   -webkit-background-clip: text; background-clip: text; color: transparent;
-  filter: drop-shadow(0 0 8px rgba(103, 232, 249, .35));
-  animation: liquid 6s ease-in-out infinite;
+  text-shadow: 0 0 14px rgba(103, 232, 249, .45);
+  animation: liquid 7s ease-in-out infinite;
 }
 .brand-tag {
   font-size: .6rem; font-weight: 800; letter-spacing: .22em; text-transform: uppercase; line-height: 1;
@@ -133,7 +134,7 @@ h1, h2, h3 { line-height: 1.2; }
   50% { filter: drop-shadow(0 0 12px rgba(103, 232, 249, .95)); }
 }
 @media (max-width: 480px) {
-  .brand-word { font-size: 1rem; }
+  .brand-word { font-size: 1.2rem; }
   .brand-mark { width: 32px; height: 32px; flex-basis: 32px; }
   .header-row { gap: .5rem; }
   .site-nav { gap: .7rem; }
@@ -419,7 +420,7 @@ select {
   font-size: 2.4rem;
   transform: translateZ(28px);
 }
-.media img { width: 100%; height: 100%; object-fit: cover; }
+.media img { width: 100%; height: 100%; object-fit: contain; padding: .5rem; box-sizing: border-box; }
 .tag {
   position: absolute;
   top: .7rem;
