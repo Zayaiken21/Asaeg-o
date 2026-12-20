@@ -103,6 +103,7 @@
       description: row.description,
       image: row.image_url,
       sourceUrl: row.source_url,
+      affiliateUrl: row.affiliate_url,
       stripeLink: row.stripe_link
     };
   }
@@ -135,7 +136,13 @@
       img.decoding = 'async';
       img.width = 400;
       img.height = 300;
-      media.appendChild(img);
+      // Click the photo: open the real listing if there is one, otherwise show it full size.
+      const hit = make('button', 'photo-hit');
+      hit.type = 'button';
+      hit.setAttribute('aria-label', (item.sourceUrl ? 'Open listing: ' : 'View full photo: ') + item.title);
+      hit.appendChild(img);
+      hit.addEventListener('click', () => item.sourceUrl ? window.open(item.sourceUrl, '_blank', 'noopener') : openPhoto(item));
+      media.appendChild(hit);
     } else {
       media.textContent = (item.title || '?').charAt(0).toUpperCase();
       media.setAttribute('aria-hidden', 'true');
@@ -174,7 +181,34 @@
       link.rel = 'noopener noreferrer';
       actions.appendChild(link);
     }
+    if (item.affiliateUrl) {
+      const ebay = make('a', 'view ebay', 'Buy on eBay');
+      ebay.href = item.affiliateUrl;
+      ebay.target = '_blank';
+      ebay.rel = 'sponsored noopener noreferrer';
+      ebay.setAttribute('aria-label', 'Buy on eBay: ' + item.title);
+      actions.appendChild(ebay);
+    }
     return actions;
+  }
+
+  /* Full-size photo viewer (used when an item has no listing link) */
+  function openPhoto(item) {
+    const dlg = $('photoBox') || (function () {
+      const d = make('dialog', 'photo-box');
+      d.id = 'photoBox';
+      const close = make('button', 'photo-close', 'Close');
+      close.type = 'button';
+      close.addEventListener('click', () => d.close());
+      d.append(close, make('img'));
+      d.addEventListener('click', e => { if (e.target === d) d.close(); });
+      document.body.appendChild(d);
+      return d;
+    })();
+    const img = dlg.querySelector('img');
+    img.src = item.image;
+    img.alt = item.title;
+    dlg.showModal();
   }
 
   function buildCard(item, first) {

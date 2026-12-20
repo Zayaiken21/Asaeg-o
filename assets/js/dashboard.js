@@ -354,6 +354,7 @@
       description: $('description').value.trim(),
       image_url: imageUrl || null,
       source_url: $('source_url').value.trim() || null,
+      affiliate_url: $('affiliate_url').value.trim() || null,
       stripe_link: $('stripe_link').value.trim() || null,
       published: $('published').value === 'true',
       updated_at: new Date().toISOString()
@@ -445,6 +446,7 @@
     $('platform').value = row.platform || 'Other';
     $('image_url').value = row.image_url || '';
     $('source_url').value = row.source_url || '';
+    $('affiliate_url').value = row.affiliate_url || '';
     $('stripe_link').value = row.stripe_link || '';
     $('published').value = String(row.published);
     $('description').value = row.description || '';

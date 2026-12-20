@@ -34,6 +34,7 @@ create table if not exists public.products (
   description text,
   image_url text,
   source_url text,
+  affiliate_url text,
   stripe_link text,
   published boolean not null default true,
   created_at timestamptz not null default now(),
