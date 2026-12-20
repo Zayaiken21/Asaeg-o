@@ -933,7 +933,7 @@ dialog[open] { animation: dialog-in .5s var(--ease-out) both; }
 /* 17  Resin pour: liquid runs down from the logo as the visitor scrolls */
 .resin {
   --flow: 0;                       /* px, set by resin.js from the scroll position */
-  --resin-x: 10px;                 /* centre of the pour: sits in the left margin, clear of the text */
+  --resin-x: 4px;                  /* centre of the pour: pushed to the far left edge, clear of the text */
   position: fixed; top: 64px; left: var(--resin-x);
   width: 12px; height: calc(var(--flow) * 1px);
   max-height: calc(100vh - 64px);
@@ -942,7 +942,7 @@ dialog[open] { animation: dialog-in .5s var(--ease-out) both; }
   opacity: clamp(0, calc(var(--flow) / 36), 1);
   transition: opacity .3s ease;
 }
-@media (min-width: 900px) { .resin { --resin-x: 30px; } }
+@media (min-width: 900px) { .resin { --resin-x: 16px; } }
 .resin-stream {
   position: absolute; inset: 0; border-radius: 0 0 9px 9px; overflow: hidden;
   background: linear-gradient(90deg, #0b3a8a 0%, #2563eb 26%, #67e8f9 50%, #2563eb 74%, #0b3a8a 100%);
