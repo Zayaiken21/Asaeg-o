@@ -204,10 +204,13 @@
     }
 
     var waiting = waitingCount();
+    // Green when customers are waiting, red when none are.
+    var tone = waiting > 0 ? 'good' : 'bad';
     countLabel.textContent = waiting + ' waiting';
+    countLabel.className = 'ai-count ' + tone;
     launcher.replaceChildren(
       document.createTextNode('Help'),
-      el('span', 'ai-launch-count', String(waiting))
+      el('span', 'ai-launch-count ' + tone, String(waiting))
     );
     track.scrollLeft = keep;
     updatePosition();
