@@ -645,7 +645,7 @@
     renderTable('clicks', ['Click (type | target)', 'Count'],
       topEntries(tally(clicks, function (r) { return r.kind + ' | ' + r.name; }), 15));
 
-    renderTable('recent', ['Time (New York)', 'Event', 'Name', 'Seconds', 'From'],
+    renderTable('recent', ['Time (NY)', 'Event', 'Name', 'Sec', 'From'],
       rows.slice(0, 25).map(function (r) {
         return [formatNY(r.created_at), r.kind, r.name, r.seconds == null ? '' : r.seconds, r.source || ''];
       }));

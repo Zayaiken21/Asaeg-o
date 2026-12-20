@@ -145,8 +145,11 @@
       push('link', 'menu | ' + (text || href));
       return;
     }
+    // Phone and email links have no web host, so name them by type instead.
     var host = '';
-    try { host = new URL(link.href).hostname; } catch (err) { host = 'link'; }
+    if (/^tel:/i.test(href)) host = 'phone';
+    else if (/^mailto:/i.test(href)) host = 'email';
+    else { try { host = new URL(link.href).hostname; } catch (err) { host = 'link'; } }
     push('link', host + ' | ' + (text || 'link'));
   }
 

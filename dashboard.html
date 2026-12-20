@@ -226,15 +226,23 @@
 
     .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 12px; }
     table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .92rem; min-width: 320px; }
-    /* Recent activity: fits the screen width, text wraps, no sideways scroll */
-    #recent { overflow-x: hidden; }
-    #recent table { min-width: 0; table-layout: fixed; font-size: .78rem; }
-    #recent th, #recent td { overflow-wrap: anywhere; padding: .4rem .45rem; vertical-align: top; }
-    #recent th:nth-child(1) { width: 24%; }
-    #recent th:nth-child(2) { width: 15%; }
-    #recent th:nth-child(3) { width: 30%; }
-    #recent th:nth-child(4) { width: 12%; }
-    #recent th:nth-child(5) { width: 19%; }
+    /* Compact tables: fit the screen width, no sideways scroll.
+       Words wrap only between words, never in the middle of a word. */
+    .compact { overflow-x: hidden; }
+    .compact table { min-width: 0; table-layout: fixed; font-size: .78rem; }
+    .compact th, .compact td { overflow-wrap: normal; word-break: normal; padding: .42rem .42rem; vertical-align: top; }
+    .compact th { font-size: .64rem; letter-spacing: .02em; white-space: nowrap; }
+    #recent th:nth-child(1) { width: 25%; }
+    #recent th:nth-child(2) { width: 19%; }
+    #recent th:nth-child(3) { width: 29%; }
+    #recent th:nth-child(4) { width: 10%; }
+    #recent th:nth-child(5) { width: 17%; }
+    #clicks th:nth-child(1) { width: 80%; }
+    #clicks th:nth-child(2) { width: 20%; }
+    #daily th:nth-child(1), #sources th:nth-child(1), #sections th:nth-child(1) { width: 52%; }
+    #sections th:nth-child(2), #sections th:nth-child(3) { width: 24%; }
+    #items table { font-size: .8rem; }
+    #items th, #items td { padding: .4rem .45rem; }
     th, td { text-align: left; padding: .6rem .6rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
     th { font-size: .74rem; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-soft); background: #f4f8fe; position: sticky; top: 0; }
     tbody tr:hover td { background: #f7fbff; }
@@ -360,15 +368,15 @@
         <div class="msg" id="analyticsMsg" role="status"></div>
         <div class="stats" id="stats"></div>
         <div class="split">
-          <div><h3>Visits per day</h3><div class="table-wrap" id="daily"></div></div>
-          <div><h3>Where visitors came from</h3><div class="table-wrap" id="sources"></div></div>
+          <div><h3>Visits per day</h3><div class="table-wrap compact" id="daily"></div></div>
+          <div><h3>Where visitors came from</h3><div class="table-wrap compact" id="sources"></div></div>
         </div>
         <div class="split">
-          <div><h3>Time spent per section</h3><div class="table-wrap" id="sections"></div></div>
-          <div><h3>Clicks</h3><div class="table-wrap" id="clicks"></div></div>
+          <div><h3>Time spent per section</h3><div class="table-wrap compact" id="sections"></div></div>
+          <div><h3>Clicks</h3><div class="table-wrap compact" id="clicks"></div></div>
         </div>
         <h3>Recent activity</h3>
-        <div class="table-wrap" id="recent"></div>
+        <div class="table-wrap compact" id="recent"></div>
       </section>
 
       <!-- B2. Messages -->

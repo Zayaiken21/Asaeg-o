@@ -63,6 +63,8 @@
       link.rel = 'noopener noreferrer';
     }
     link.append(make('span', 'support-channel-title', title), make('span', 'support-channel-detail', detail));
+    // One readable label for the link, used by screen readers and the visitor log.
+    link.setAttribute('aria-label', title + ' ' + detail);
     return link;
   }
 
