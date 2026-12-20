@@ -740,6 +740,42 @@ dialog[open] { animation: dialog-in .5s var(--ease-out) both; }
 .admin-badge { display: inline-block; min-width: 1.3rem; margin-left: .35rem; padding: 0 .4rem; border-radius: 999px; background: #67e8f9; color: #0b1f3a; font-weight: 900; text-align: center; }
 .admin-out { margin-left: auto; font: inherit; font-weight: 700; color: #0b1f3a; background: #fff; border: 0; border-radius: 999px; padding: .3rem .8rem; cursor: pointer; }
 @media (max-width: 640px) { .admin-out { margin-left: 0; } }
+.admin-link-btn { font: inherit; font-weight: 700; color: #fff; background: rgba(255, 255, 255, .14); border: 0; border-radius: 999px; padding: .3rem .7rem; cursor: pointer; }
+.admin-link-btn:hover, .admin-link-btn:focus-visible { background: rgba(255, 255, 255, .28); }
+.admin-count { margin-left: .4rem; padding: 0 .45rem; border-radius: 999px; background: #67e8f9; color: #0b1f3a; font-weight: 900; }
+
+/* Admin inbox on the store: replaces the customer widget for admins */
+.is-admin .support { display: none !important; }
+.ai-panel { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 46; width: min(420px, calc(100vw - 2.5rem)); max-height: min(74vh, 640px); display: flex; flex-direction: column; background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 18px 40px rgba(11, 31, 58, .28); overflow: hidden; }
+.ai-panel[hidden] { display: none; }
+.ai-head { display: flex; align-items: center; gap: .5rem; padding: .7rem .9rem; background: linear-gradient(90deg, #0b1f3a, #1d4f91); color: #fff; }
+.ai-title { font-size: .95rem; }
+.ai-count { font-size: .8rem; font-weight: 700; color: #67e8f9; }
+.ai-icon { margin-left: auto; font: inherit; font-size: 1.3rem; line-height: 1; color: #fff; background: rgba(255, 255, 255, .14); border: 0; border-radius: 999px; width: 2rem; height: 2rem; cursor: pointer; }
+.ai-nav { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .45rem .7rem; border-bottom: 1px solid var(--line); font-size: .85rem; color: var(--ink-soft); }
+.ai-arrow { font: inherit; font-size: 1.2rem; font-weight: 800; width: 2.4rem; height: 2.4rem; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--blue); cursor: pointer; }
+.ai-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; flex: 1 1 auto; min-height: 0; }
+.ai-card { flex: 0 0 100%; scroll-snap-align: start; display: flex; flex-direction: column; gap: .6rem; min-height: 0; padding: 1rem 1.05rem; overflow: hidden; }
+.ai-card-head { display: flex; flex-direction: column; }
+.ai-name { font-weight: 800; }
+.ai-email { font-size: .8rem; color: var(--ink-soft); overflow-wrap: anywhere; }
+.ai-meta { margin: 0; font-size: .78rem; color: var(--ink-soft); }
+.ai-messages { display: flex; flex-direction: column; gap: .45rem; min-height: 0; max-height: 48vh; overflow-y: auto; padding-right: .2rem; }
+.ai-msg { border: 1px solid var(--line); border-left: 3px solid var(--blue-mid); background: #fff; border-radius: 12px; padding: .6rem .75rem; font-size: .88rem; box-shadow: 0 2px 8px rgba(15, 23, 42, .04); }
+.ai-msg.is-handled { opacity: .6; border-left-color: #94a3b8; }
+.ai-msg-top { display: flex; justify-content: space-between; gap: .5rem; font-size: .74rem; color: var(--ink-soft); }
+.ai-state { font-weight: 800; color: var(--blue); }
+.ai-text { margin: .25rem 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.35; }
+.ai-text.is-clamped { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ai-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+.ai-expiry { flex: 1 1 auto; font-size: .72rem; color: var(--ink-soft); }
+.ai-btn { font: inherit; font-size: .75rem; font-weight: 700; padding: .25rem .55rem; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
+.ai-danger { color: #991b1b; }
+.ai-link { font-size: .82rem; font-weight: 700; color: var(--blue); }
+.ai-empty { padding: 1rem; color: var(--ink-soft); }
+@media (max-width: 640px) {
+  .ai-panel { left: .6rem; right: .6rem; width: auto; bottom: .6rem; max-height: 80vh; }
+}
 
 /* 16  Reduced motion: no movement, the content still shows */
 @media (prefers-reduced-motion: reduce) {
