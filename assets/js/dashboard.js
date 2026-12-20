@@ -556,6 +556,7 @@
       var tr = document.createElement('tr');
       values.forEach(function (v, i) {
         var td = cell(String(v));
+        td.setAttribute('data-label', headers[i] || '');
         var max = maxes[i];
         var n = Number(v);
         if (max && n >= max * 0.66) td.classList.add('tone-good');

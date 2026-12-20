@@ -267,6 +267,42 @@
     .items-table td button, .items-table td .btn { white-space: nowrap; font-size: .7rem; padding: .3rem .4rem; min-height: 32px; }
     .items-table td { white-space: normal; }
     .items-table td:nth-child(2), .items-table td:nth-child(3) { overflow-wrap: anywhere; }
+
+    /* Desktop: headers stay on one line */
+    .compact th { white-space: nowrap; }
+    .compact { background: #fff; border: 1px solid var(--line); box-shadow: 0 10px 24px rgba(15, 23, 42, .06); }
+
+    /* Phone: each row becomes a labelled card. Every word stays on one line,
+       and no cell overlaps a neighbour or leaves the screen. */
+    @media (max-width: 640px) {
+      .compact thead { display: none; }
+      .compact table, .compact tbody, .compact tr, .compact td { display: block; width: 100%; }
+      .compact table { table-layout: auto; font-size: .9rem; }
+      .compact tr { padding: .6rem .8rem; border-bottom: 1px solid var(--line); }
+      .compact tr:last-child { border-bottom: 0; }
+      .compact tbody tr:hover td { background: none; }
+      .compact td {
+        display: flex; justify-content: space-between; align-items: baseline; gap: .75rem;
+        padding: .32rem 0; border: 0; text-align: right; white-space: normal; overflow-wrap: anywhere;
+      }
+      .compact td::before {
+        content: attr(data-label); flex: 0 0 auto; text-align: left;
+        font-size: .66rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+        color: var(--ink-soft); white-space: nowrap;
+      }
+      /* All items: labels for the seven columns */
+      .items-table td:nth-child(1) { justify-content: flex-start; }
+      .items-table td:nth-child(1)::before { content: none; }
+      .items-table td:nth-child(2)::before { content: 'SKU'; }
+      .items-table td:nth-child(3)::before { content: 'Title'; }
+      .items-table td:nth-child(4)::before { content: 'Price'; }
+      .items-table td:nth-child(5)::before { content: 'Qty'; }
+      .items-table td:nth-child(6)::before { content: 'On store'; }
+      .items-table td:nth-child(7)::before { content: 'Actions'; }
+      .items-table td:nth-child(4), .items-table td:nth-child(5) { white-space: nowrap; }
+      .items-table td:last-child button { display: inline-block; width: auto; margin: 0 0 0 .4rem; padding: .35rem .6rem; min-height: 36px; }
+      .items-table .thumb { width: 56px; height: 56px; }
+    }
     th, td { text-align: left; padding: .6rem .6rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
     th { font-size: .74rem; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-soft); background: #f4f8fe; position: sticky; top: 0; }
     tbody tr:hover td { background: #f7fbff; }
