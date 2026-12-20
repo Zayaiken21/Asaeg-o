@@ -1076,10 +1076,7 @@ html, body { overflow-x: hidden; overflow-x: clip; max-width: 100%; }
   .slab.s2 .slab-name, .slab.s2 .stock, .slab.s2 .slab-row { visibility: hidden; }
 }
 
-/* 25  Showcase sits a little further left on phones */
-@media (max-width: 899px) {
-  .stage-inner { left: -26px; right: 26px; }
-}
+/* 25  Showcase is centred on phones (no offset) */
 
 /* 26  Premium finish: refined type, layered surfaces, polished buttons */
 body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
