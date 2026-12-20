@@ -13,7 +13,7 @@
 window.ASAEG_CONFIG = Object.freeze({
   // 1. Supabase project
   supabaseUrl: 'https://lupfoaoqditaxjyquwiu.supabase.co',
-  supabaseAnonKey: 'YOUR-ANON-PUBLIC-KEY',
+  supabaseAnonKey: 'sb_publishable_F6uJk2oCMz20qLyv50gYPg_qHjUovJi',
 
   // 2. Libraries and storage names
   supabaseCdn: 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
