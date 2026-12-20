@@ -86,7 +86,9 @@
     if (client) return client;
     if (!isConfigured()) return null;
     if (!window.supabase) await loadScript(CONFIG.supabaseCdn);
-    client = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey);
+    // One shared client per page, so every script sees the same sign-in.
+    client = window.AsaegSupabase || window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey);
+    window.AsaegSupabase = client;
     return client;
   }
 

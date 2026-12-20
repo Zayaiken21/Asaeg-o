@@ -276,20 +276,53 @@
     shop.insertAdjacentElement('afterend', link);
   }
 
-  /* ---------- 6. Start-up ---------- */
+  /* ---------- 6. Start-up and live sign-in ---------- */
+  var adminActive = false;
+  var timer = null;
+
+  // Turns the admin tools on for this session. Runs on page load and the moment
+  // an admin signs in, so nothing needs a refresh.
+  async function applyAdmin(session) {
+    if (adminActive || !session) return;
+    try {
+      if (!(await isAdmin(session.user))) return;
+      adminActive = true;
+      document.body.classList.add('is-admin');
+      addDashboardLink();
+      if (!launcher) buildPanel();
+      await refresh();
+      timer = setInterval(refresh, REFRESH_MS);
+    } catch (err) {
+      /* the store works without admin tools */
+    }
+  }
+
+  // Removes the admin tools when the admin signs out.
+  function teardown() {
+    adminActive = false;
+    if (timer) clearInterval(timer);
+    timer = null;
+    document.body.classList.remove('is-admin');
+    var link = document.getElementById('adminNavLink');
+    if (link) link.remove();
+    if (launcher) launcher.remove();
+    if (panel) panel.remove();
+    launcher = null;
+    panel = null;
+    customers = [];
+  }
+
   async function start() {
     if (!configured()) return;
     try {
       await loadSupabase();
-      sb = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey);
-      var session = (await sb.auth.getSession()).data.session;
-      if (!session || !(await isAdmin(session.user))) return;
-
-      document.body.classList.add('is-admin');
-      addDashboardLink();
-      buildPanel();
-      await refresh();
-      setInterval(refresh, REFRESH_MS);
+      sb = window.AsaegSupabase || window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey);
+      window.AsaegSupabase = sb;
+      sb.auth.onAuthStateChange(function (event, session) {
+        // Defer so Supabase finishes its own work before we query.
+        if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') setTimeout(function () { applyAdmin(session); }, 0);
+        if (event === 'SIGNED_OUT') teardown();
+      });
     } catch (err) {
       /* the store works without admin tools */
     }

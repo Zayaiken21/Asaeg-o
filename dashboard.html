@@ -221,6 +221,15 @@
 
     .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 12px; }
     table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .92rem; min-width: 320px; }
+    /* Recent activity: fits the screen width, text wraps, no sideways scroll */
+    #recent { overflow-x: hidden; }
+    #recent table { min-width: 0; table-layout: fixed; font-size: .78rem; }
+    #recent th, #recent td { overflow-wrap: anywhere; padding: .4rem .45rem; vertical-align: top; }
+    #recent th:nth-child(1) { width: 24%; }
+    #recent th:nth-child(2) { width: 15%; }
+    #recent th:nth-child(3) { width: 30%; }
+    #recent th:nth-child(4) { width: 12%; }
+    #recent th:nth-child(5) { width: 19%; }
     th, td { text-align: left; padding: .6rem .6rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
     th { font-size: .74rem; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-soft); background: #f4f8fe; position: sticky; top: 0; }
     tbody tr:hover td { background: #f7fbff; }
@@ -334,6 +343,7 @@
           <h2 id="visitorsTitle">Visitors</h2>
           <div class="row">
             <select id="rangeDays" class="range" aria-label="Date range">
+              <option value="today">Today (New York)</option>
               <option value="7">Last 7 days</option>
               <option value="30" selected>Last 30 days</option>
               <option value="90">Last 90 days</option>

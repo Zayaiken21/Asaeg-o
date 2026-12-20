@@ -71,16 +71,26 @@
     return !res.error && Boolean(res.data);
   }
 
+  var entering = false;
+
+  // Shows the admin tools when the signed-in account is an admin. A guard stops
+  // the sign-in form and the auth listener from loading the data twice.
   async function enterIfAdmin() {
-    var session = (await sb.auth.getSession()).data.session;
-    if (session && await isAdmin(session.user)) {
-      show('admin');
-      scrollToHash();
-      await Promise.all([loadSettings(), loadMessages(), loadRows(), loadVisitors()]);
-      scrollToHash();
-    } else {
-      if (session) await sb.auth.signOut();
-      show('login');
+    if (entering) return;
+    entering = true;
+    try {
+      var session = (await sb.auth.getSession()).data.session;
+      if (session && await isAdmin(session.user)) {
+        show('admin');
+        scrollToHash();
+        await Promise.all([loadSettings(), loadMessages(), loadRows(), loadVisitors()]);
+        scrollToHash();
+      } else {
+        if (session) await sb.auth.signOut();
+        show('login');
+      }
+    } finally {
+      entering = false;
     }
   }
 
@@ -558,9 +568,24 @@
     host.appendChild(table);
   }
 
+  // The moment midnight starts today in New York (handles EST and EDT).
+  function nyMidnightIso() {
+    var ymd = nyDayFormat.format(new Date());
+    var guess = new Date(ymd + 'T00:00:00Z');
+    var parts = new Intl.DateTimeFormat('en-US', { timeZone: NY_ZONE, hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }).formatToParts(guess);
+    var hour = Number(parts.find(function (p) { return p.type === 'hour'; }).value);
+    var minute = Number(parts.find(function (p) { return p.type === 'minute'; }).value);
+    var shownMinutes = hour * 60 + minute;
+    // New York is behind UTC, so UTC midnight shows the previous evening.
+    var offsetMinutes = shownMinutes >= 720 ? shownMinutes - 1440 : shownMinutes;
+    return new Date(guess.getTime() - offsetMinutes * 60000).toISOString();
+  }
+
   async function loadVisitors() {
-    var days = Number($('rangeDays').value) || 30;
-    var since = new Date(Date.now() - days * 86400000).toISOString();
+    var range = $('rangeDays').value;
+    var isToday = range === 'today';
+    var days = isToday ? 1 : (Number(range) || 30);
+    var since = isToday ? nyMidnightIso() : new Date(Date.now() - days * 86400000).toISOString();
     setMsg('analyticsMsg', 'Loading...', false);
     var res = await sb.from('site_events')
       .select('*')
@@ -629,6 +654,7 @@
   /* ---------- 9. Start-up ---------- */
   sb.auth.onAuthStateChange(function (event) {
     if (event === 'SIGNED_OUT') show('login');
+    if (event === 'SIGNED_IN' && !isAdminView()) setTimeout(enterIfAdmin, 0);
   });
 
   $('rangeDays').addEventListener('change', loadVisitors);

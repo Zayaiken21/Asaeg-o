@@ -755,8 +755,9 @@ dialog[open] { animation: dialog-in .5s var(--ease-out) both; }
 /* Help button: glossy 3D body, idle glow, sheen sweep; lifts and glows on hover */
 .ai-launch {
   position: fixed; left: 1.25rem; bottom: 1.25rem; z-index: 45;
-  display: inline-flex; align-items: center; gap: .6rem; min-height: 56px; overflow: hidden;
-  font: inherit; font-size: 1rem; font-weight: 800; letter-spacing: .01em; color: #fff;
+  display: inline-flex; align-items: center; justify-content: center; gap: .6rem; min-height: 56px; min-width: 150px; overflow: hidden;
+  text-align: center; text-shadow: 0 1px 0 rgba(11, 31, 58, .45); letter-spacing: .05em;
+  font: inherit; font-size: 1rem; font-weight: 800; color: #fff;
   padding: .75rem 1.3rem .75rem 1.15rem; border: 0; border-radius: 999px; cursor: pointer;
   background: linear-gradient(165deg, #6aa3ff 0%, #2563eb 42%, #1d4f91 100%);
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, .45), inset 0 -4px 0 rgba(0, 0, 0, .2), 0 6px 0 #14386c, 0 16px 30px rgba(37, 99, 235, .45), 0 0 18px rgba(103, 232, 249, .35);
@@ -799,9 +800,20 @@ dialog[open] { animation: dialog-in .5s var(--ease-out) both; }
 .ai-pos { font-weight: 700; }
 .admin-nav-link { color: #67e8f9; font-weight: 800; text-decoration: none; padding: .35rem .7rem; border-radius: 999px; background: rgba(103, 232, 249, .12); border: 1px solid rgba(103, 232, 249, .35); }
 .admin-nav-link:hover, .admin-nav-link:focus-visible { background: rgba(103, 232, 249, .26); color: #fff; }
-.ai-panel { position: fixed; left: 1.25rem; bottom: 5.2rem; z-index: 46; width: min(420px, calc(100vw - 2.5rem)); max-height: min(74vh, 640px); display: flex; flex-direction: column; background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 18px 40px rgba(11, 31, 58, .28); overflow: hidden; }
+/* Compact chat panel. Height is capped to the visible screen (dvh when supported)
+   so its top edge can never be pushed off the page. */
+.ai-panel {
+  position: fixed; left: 1.25rem; bottom: 5.2rem; z-index: 46;
+  width: min(380px, calc(100vw - 2.5rem));
+  max-height: min(58vh, 480px); max-height: min(58dvh, 480px);
+  display: flex; flex-direction: column;
+  background: #fff; color: var(--ink);
+  border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 16px 36px rgba(11, 31, 58, .26);
+  overflow: hidden;
+}
 .ai-panel[hidden] { display: none; }
-.ai-head { display: flex; align-items: center; gap: .5rem; padding: .7rem .9rem; background: linear-gradient(90deg, #0b1f3a, #1d4f91); color: #fff; }
+.ai-head { display: flex; align-items: center; gap: .45rem; flex: 0 0 auto; padding: .55rem .75rem; background: linear-gradient(90deg, #0b1f3a, #1d4f91); color: #fff; }
 /* Liquid admin text: gradient flows inside the letters. Pure CSS for fast load. */
 .ai-title {
   font-size: .95rem; font-weight: 900;
@@ -833,13 +845,13 @@ dialog[open] { animation: dialog-in .5s var(--ease-out) both; }
 .ai-nav { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .45rem .7rem; border-bottom: 1px solid var(--line); font-size: .85rem; color: var(--ink-soft); }
 .ai-arrow { font: inherit; font-size: 1.2rem; font-weight: 800; width: 2.4rem; height: 2.4rem; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--blue); cursor: pointer; }
 .ai-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; flex: 1 1 auto; min-height: 0; }
-.ai-card { flex: 0 0 100%; scroll-snap-align: start; display: flex; flex-direction: column; gap: .6rem; min-height: 0; padding: 1rem 1.05rem; overflow: hidden; }
+.ai-card { flex: 0 0 100%; scroll-snap-align: start; display: flex; flex-direction: column; gap: .45rem; min-height: 0; padding: .75rem .85rem; overflow: hidden; }
 .ai-card-head { display: flex; flex-direction: column; }
 .ai-name { font-weight: 800; }
 .ai-email { font-size: .8rem; color: var(--ink-soft); overflow-wrap: anywhere; }
 .ai-meta { margin: 0; font-size: .78rem; color: var(--ink-soft); }
-.ai-messages { display: flex; flex-direction: column; gap: .45rem; min-height: 0; max-height: 48vh; overflow-y: auto; padding-right: .2rem; }
-.ai-msg { border: 1px solid var(--line); border-left: 3px solid var(--blue-mid); background: #fff; border-radius: 12px; padding: .6rem .75rem; font-size: .88rem; box-shadow: 0 2px 8px rgba(15, 23, 42, .04); }
+.ai-messages { display: flex; flex-direction: column; gap: .35rem; min-height: 0; max-height: 36vh; overflow-y: auto; padding-right: .2rem; }
+.ai-msg { border: 1px solid var(--line); border-left: 3px solid var(--blue-mid); background: #fff; border-radius: 10px; padding: .45rem .6rem; font-size: .85rem; box-shadow: 0 2px 6px rgba(15, 23, 42, .04); }
 .ai-msg.is-handled { opacity: .6; border-left-color: #94a3b8; }
 .ai-msg-top { display: flex; justify-content: space-between; gap: .5rem; font-size: .74rem; color: var(--ink-soft); }
 .ai-state { font-weight: 800; color: var(--blue); }
@@ -852,7 +864,11 @@ dialog[open] { animation: dialog-in .5s var(--ease-out) both; }
 .ai-link { font-size: .82rem; font-weight: 700; color: var(--blue); }
 .ai-empty { padding: 1rem; color: var(--ink-soft); }
 @media (max-width: 640px) {
-  .ai-panel { left: .75rem; right: .75rem; width: auto; bottom: 4.9rem; max-height: 72vh; }
+  .ai-panel {
+    left: .75rem; right: .75rem; width: auto; bottom: 4.9rem;
+    max-height: min(56vh, 440px); max-height: min(56dvh, 440px);
+  }
+  .ai-messages { max-height: 30vh; }
   .ai-launch { left: .75rem; bottom: .75rem; }
 }
 

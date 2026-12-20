@@ -66,6 +66,17 @@
     return link;
   }
 
+  // Shows a US number as (555) 123-4567, or +1 (555) 123-4567 with the country code.
+  // Other formats are shown exactly as entered.
+  function formatPhone(raw) {
+    const digits = raw.replace(/\D/g, '');
+    if (digits.length === 10) return '(' + digits.slice(0, 3) + ') ' + digits.slice(3, 6) + '-' + digits.slice(6);
+    if (digits.length === 11 && digits[0] === '1') {
+      return '+1 (' + digits.slice(1, 4) + ') ' + digits.slice(4, 7) + '-' + digits.slice(7);
+    }
+    return raw;
+  }
+
   function buildChannels(s) {
     const list = $('supportChannels');
     list.replaceChildren();
@@ -73,7 +84,7 @@
       list.appendChild(channelLink('Email', s.email, 'mailto:' + s.email));
     }
     if (s.phone) {
-      list.appendChild(channelLink('Call', s.phone, 'tel:' + s.phone.replace(/[^\d+]/g, '')));
+      list.appendChild(channelLink('Call', formatPhone(s.phone), 'tel:' + s.phone.replace(/[^\d+]/g, '')));
     }
     if (s.whatsapp) {
       const digits = s.whatsapp.replace(/\D/g, '');
