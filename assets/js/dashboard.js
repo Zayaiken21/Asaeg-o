@@ -453,6 +453,17 @@
   }
 
   /* ---------- 8. Visitors (analytics, New York time) ---------- */
+
+  // Targets that decide green (strong) and red (weak) numbers.
+  // Change these to match your goals.
+  var TARGETS = { visitsPerDay: 5, clicksPerDay: 2, avgSeconds: 60 };
+
+  // Returns 'good' at or above goodAt, 'bad' below lowBelow, otherwise no tone.
+  function toneFor(value, goodAt, lowBelow) {
+    if (value >= goodAt) return 'good';
+    if (value < lowBelow) return 'bad';
+    return '';
+  }
   var NY_ZONE = 'America/New_York';
   var nyDayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: NY_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
   var nyStampFormat = new Intl.DateTimeFormat('en-US', {
@@ -495,7 +506,7 @@
       var box = document.createElement('div');
       box.className = 'stat';
       var num = document.createElement('div');
-      num.className = 'stat-num';
+      num.className = 'stat-num' + (pair[2] ? ' ' + pair[2] : '');
       num.textContent = String(pair[1]);
       var label = document.createElement('div');
       label.className = 'stat-label';
@@ -525,9 +536,22 @@
     var thead = document.createElement('thead');
     thead.appendChild(head);
     var tbody = document.createElement('tbody');
+    // A column of plain numbers is coloured by rank: top third green, bottom third red.
+    var maxes = headers.map(function (_, i) {
+      var nums = rows.map(function (values) { return String(values[i]); });
+      if (!nums.every(function (n) { return /^\d+$/.test(n); })) return 0;
+      return Math.max.apply(null, nums.map(Number));
+    });
     rows.forEach(function (values) {
       var tr = document.createElement('tr');
-      values.forEach(function (v) { tr.appendChild(cell(String(v))); });
+      values.forEach(function (v, i) {
+        var td = cell(String(v));
+        var max = maxes[i];
+        var n = Number(v);
+        if (max && n >= max * 0.66) td.classList.add('tone-good');
+        else if (max && n <= max * 0.33) td.classList.add('tone-bad');
+        tr.appendChild(td);
+      });
       tbody.appendChild(tr);
     });
     table.append(thead, tbody);
@@ -556,12 +580,15 @@
       .filter(function (r) { return r.kind === 'time'; })
       .reduce(function (sum, r) { return sum + (r.seconds || 0); }, 0);
 
+    var buys = rows.filter(function (r) { return r.kind === 'buy'; }).length;
+    var checkouts = rows.filter(function (r) { return r.kind === 'checkout'; }).length;
+    var avgSeconds = views.length ? totalSeconds / views.length : 0;
     renderStats([
-      ['Visits (page loads)', views.length],
-      ['Clicks', clicks.length],
-      ['Buy button clicks', rows.filter(function (r) { return r.kind === 'buy'; }).length],
-      ['Checkouts started', rows.filter(function (r) { return r.kind === 'checkout'; }).length],
-      ['Average time per visit', views.length ? durationText(totalSeconds / views.length) : '0m 0s']
+      ['Visits (page loads)', views.length, toneFor(views.length, TARGETS.visitsPerDay * days, TARGETS.visitsPerDay * days / 2)],
+      ['Clicks', clicks.length, toneFor(clicks.length, TARGETS.clicksPerDay * days, TARGETS.clicksPerDay * days / 2)],
+      ['Buy button clicks', buys, toneFor(buys, 1, 1)],
+      ['Checkouts started', checkouts, toneFor(checkouts, 1, 1)],
+      ['Average time per visit', durationText(avgSeconds), toneFor(avgSeconds, TARGETS.avgSeconds, TARGETS.avgSeconds / 3)]
     ]);
 
     var perDay = tally(views, function (r) { return nyDayFormat.format(new Date(r.created_at)); });

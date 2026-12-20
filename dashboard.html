@@ -191,10 +191,28 @@
     @media (hover: hover) and (pointer: fine) {
       .stat:hover { transform: translateY(-3px) rotateX(4deg); box-shadow: 0 1px 0 #fff inset, 0 6px 0 #d6e4f7, 0 22px 34px rgba(15, 23, 42, .14); }
     }
-    .stat-num {
+    /* Liquid numbers: the gradient flows inside the letters. Green-blue for strong
+       results, red-black for weak ones. Pure CSS, so pages load fast. */
+    .stat-num, .brand span {
       font-size: 1.85rem; font-weight: 900; letter-spacing: -.02em; line-height: 1.1;
-      background: linear-gradient(90deg, var(--navy), var(--blue-mid));
+      background: linear-gradient(90deg, #22c55e, #2563eb, #67e8f9, #2563eb, #22c55e);
+      background-size: 300% 100%;
       -webkit-background-clip: text; background-clip: text; color: transparent;
+      animation: liquid 6s ease-in-out infinite;
+    }
+    .brand span { font-size: inherit; }
+    .stat-num.good { filter: drop-shadow(0 0 10px rgba(34, 197, 94, .55)); }
+    .stat-num.bad {
+      background: linear-gradient(90deg, #ef4444, #7f1d1d, #111827, #7f1d1d, #ef4444);
+      background-size: 300% 100%;
+      -webkit-background-clip: text; background-clip: text;
+      filter: drop-shadow(0 0 10px rgba(239, 68, 68, .5));
+    }
+    .tone-good { color: #16a34a; font-weight: 900; text-shadow: 0 0 10px rgba(34, 197, 94, .5); }
+    .tone-bad { color: #dc2626; font-weight: 900; text-shadow: 0 0 10px rgba(220, 38, 38, .45); }
+    @keyframes liquid {
+      0%, 100% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
     }
     .stat-label { font-size: .84rem; color: var(--ink-soft); margin-top: .25rem; font-weight: 600; }
 
