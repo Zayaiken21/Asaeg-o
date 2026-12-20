@@ -54,7 +54,25 @@
   <!-- ===================== HEADER ===================== -->
   <header class="site-header">
     <div class="wrap header-row">
-      <a class="brand" href="#top">Asaeg-o<span> Store</span></a>
+      <a class="brand" href="#top" aria-label="Asaeg-o Store, home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" focusable="false">
+            <defs>
+              <linearGradient id="logoGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#67e8f9"/>
+                <stop offset=".55" stop-color="#2563eb"/>
+                <stop offset="1" stop-color="#22c55e"/>
+              </linearGradient>
+            </defs>
+            <path d="M20 2.5 36 11.25v17.5L20 37.5 4 28.75v-17.5z" fill="url(#logoGrad)"/>
+            <path d="M20 9.5 29.5 15v10L20 30.5 10.5 25V15z" fill="#0b1f3a"/>
+            <path d="M20 9.5 29.5 15 20 20.5 10.5 15z" fill="#67e8f9"/>
+            <path d="M20 20.5 29.5 15v10L20 30.5z" fill="#2563eb" opacity=".8"/>
+          </svg>
+        </span>
+        <span class="brand-word">Asaeg-o</span>
+        <span class="brand-tag">Store</span>
+      </a>
       <nav class="site-nav" aria-label="Main">
         <a href="#shop">Shop</a>
         <a class="hide-sm" href="#how">How it works</a>

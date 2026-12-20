@@ -80,8 +80,50 @@ h1, h2, h3 { line-height: 1.2; }
 /* 03  Header */
 .site-header { position: sticky; top: 0; z-index: 20; background: var(--navy); color: #fff; }
 .header-row { display: flex; align-items: center; gap: 1rem; min-height: 64px; }
-.brand { font-weight: 900; font-size: 1.15rem; text-decoration: none; color: #fff; }
-.brand span { color: var(--cyan); }
+/* Logo: glowing animated mark, wordmark with a liquid gradient, one line */
+.brand {
+  display: inline-flex; align-items: center; gap: .6rem; flex: 0 0 auto;
+  text-decoration: none; color: #fff; white-space: nowrap;
+}
+.brand-mark { position: relative; width: 36px; height: 36px; flex: 0 0 36px; display: inline-block; }
+.brand-mark::before {
+  content: ""; position: absolute; inset: -7px; border-radius: 50%;
+  background: conic-gradient(from 0deg, #67e8f9, #2563eb, #22c55e, #67e8f9);
+  filter: blur(8px); opacity: .55; animation: logo-spin 6s linear infinite;
+}
+.brand-mark svg {
+  position: relative; width: 100%; height: 100%; display: block;
+  filter: drop-shadow(0 0 6px rgba(103, 232, 249, .75));
+  transition: transform .4s ease;
+  animation: logo-breathe 3.6s ease-in-out infinite;
+}
+.brand:hover .brand-mark svg, .brand:focus-visible .brand-mark svg { transform: rotate(-10deg) scale(1.08); }
+.brand-word {
+  font-size: 1.2rem; font-weight: 900; letter-spacing: -.02em; line-height: 1;
+  background: linear-gradient(90deg, #67e8f9, #60a5fa, #e0f2fe, #4ade80, #67e8f9);
+  background-size: 300% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 8px rgba(103, 232, 249, .35));
+  animation: liquid 6s ease-in-out infinite;
+}
+.brand-tag {
+  font-size: .6rem; font-weight: 800; letter-spacing: .22em; text-transform: uppercase; line-height: 1;
+  color: var(--cyan); padding: .32rem .5rem; border-radius: 999px;
+  border: 1px solid rgba(103, 232, 249, .55); background: rgba(103, 232, 249, .08);
+  box-shadow: 0 0 12px rgba(103, 232, 249, .35), inset 0 0 8px rgba(103, 232, 249, .12);
+}
+@keyframes logo-spin { to { transform: rotate(360deg); } }
+@keyframes logo-breathe {
+  0%, 100% { filter: drop-shadow(0 0 4px rgba(103, 232, 249, .55)); }
+  50% { filter: drop-shadow(0 0 12px rgba(103, 232, 249, .95)); }
+}
+@media (max-width: 480px) {
+  .brand-word { font-size: 1.05rem; }
+  .brand-mark { width: 30px; height: 30px; flex-basis: 30px; }
+  .brand-tag { display: none; }
+  .header-row { gap: .5rem; }
+  .site-nav { gap: .7rem; }
+}
 .site-nav { margin-left: auto; display: flex; gap: 1.25rem; align-items: center; }
 .site-nav a { color: #dbeafe; text-decoration: none; font-weight: 600; font-size: .95rem; }
 .site-nav a:hover { color: #fff; text-decoration: underline; }
