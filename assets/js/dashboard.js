@@ -568,9 +568,8 @@
     host.appendChild(table);
   }
 
-  // The moment midnight starts today in New York (handles EST and EDT).
-  function nyMidnightIso() {
-    var ymd = nyDayFormat.format(new Date());
+  // The moment midnight starts on a New York calendar day (YYYY-MM-DD). Handles EST and EDT.
+  function nyMidnightFor(ymd) {
     var guess = new Date(ymd + 'T00:00:00Z');
     var parts = new Intl.DateTimeFormat('en-US', { timeZone: NY_ZONE, hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }).formatToParts(guess);
     var hour = Number(parts.find(function (p) { return p.type === 'hour'; }).value);
@@ -581,15 +580,34 @@
     return new Date(guess.getTime() - offsetMinutes * 60000).toISOString();
   }
 
+  function nyTodayYmd() { return nyDayFormat.format(new Date()); }
+
+  function nextDayYmd(ymd) {
+    return new Date(new Date(ymd + 'T00:00:00Z').getTime() + 86400000).toISOString().slice(0, 10);
+  }
+
   async function loadVisitors() {
     var range = $('rangeDays').value;
     var isToday = range === 'today';
-    var days = isToday ? 1 : (Number(range) || 30);
-    var since = isToday ? nyMidnightIso() : new Date(Date.now() - days * 86400000).toISOString();
+    var isCustom = range === 'custom';
+    var customYmd = $('customDay').value;
+    if (isCustom && !customYmd) {
+      setMsg('analyticsMsg', 'Pick a day on the calendar.', false);
+      return;
+    }
+    var days = isToday || isCustom ? 1 : (Number(range) || 30);
+    var since;
+    var until = null;
+    if (isCustom) {
+      since = nyMidnightFor(customYmd);
+      until = nyMidnightFor(nextDayYmd(customYmd));
+    } else {
+      since = isToday ? nyMidnightFor(nyTodayYmd()) : new Date(Date.now() - days * 86400000).toISOString();
+    }
     setMsg('analyticsMsg', 'Loading...', false);
-    var res = await sb.from('site_events')
-      .select('*')
-      .gte('created_at', since)
+    var query = sb.from('site_events').select('*').gte('created_at', since);
+    if (until) query = query.lt('created_at', until);
+    var res = await query
       .order('created_at', { ascending: false })
       .limit(EVENT_ROW_LIMIT);
     if (res.error) { setMsg('analyticsMsg', 'Could not load visitor data: ' + res.error.message, true); return; }
@@ -657,7 +675,15 @@
     if (event === 'SIGNED_IN' && !isAdminView()) setTimeout(enterIfAdmin, 0);
   });
 
-  $('rangeDays').addEventListener('change', loadVisitors);
+  // The calendar appears only when "Custom day" is chosen. It cannot pick a future day.
+  $('customDay').max = nyTodayYmd();
+  $('rangeDays').addEventListener('change', function () {
+    var custom = $('rangeDays').value === 'custom';
+    $('customDay').hidden = !custom;
+    if (custom && !$('customDay').value) $('customDay').value = nyTodayYmd();
+    loadVisitors();
+  });
+  $('customDay').addEventListener('change', loadVisitors);
   $('analyticsRefresh').addEventListener('click', loadVisitors);
 
   // Keep the inbox countdowns and visitor numbers current while the dashboard is open.
