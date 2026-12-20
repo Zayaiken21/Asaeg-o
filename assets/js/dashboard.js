@@ -5,7 +5,7 @@
    3. Sign in and sign out
    4. Store settings (text and featured items)
    5. Customer support settings
-   6. Support messages inbox
+   6. Support inbox (admins only, chat view)
    7. Items (add, edit, delete, photos)
    8. Start-up
    Requires: config.js (window.ASAEG_CONFIG), Supabase JS, dashboard.html IDs
@@ -20,7 +20,9 @@
 
   var SETTING_FIELDS = ['name', 'siteUrl', 'currency', 'contactEmail', 'paypalBusiness',
     'description', 'heroEyebrow', 'heroTitle', 'heroLead', 'storyBody1', 'shippingPolicy', 'returnPolicy'];
-  var SUPPORT_FIELDS = ['enabled', 'side', 'label', 'greeting', 'hours', 'email', 'phone', 'whatsapp', 'showForm'];
+
+  var INBOX_LIMIT = 100;
+  var INBOX_REFRESH_MS = 60000;
 
   function $(id) { return document.getElementById(id); }
 
@@ -41,11 +43,22 @@
     return isNaN(d) ? '' : d.toLocaleString();
   }
 
+  function cell(text, className) {
+    var td = document.createElement('td');
+    td.textContent = text || '';
+    if (className) td.className = className;
+    return td;
+  }
+
   /* ---------- 2. Views and admin check ---------- */
   function show(view) {
     $('loginView').classList.toggle('hidden', view !== 'login');
     $('adminView').classList.toggle('hidden', view !== 'admin');
     $('logout').classList.toggle('hidden', view !== 'admin');
+  }
+
+  function isAdminView() {
+    return !$('adminView').classList.contains('hidden');
   }
 
   async function isAdmin(user) {
@@ -104,6 +117,18 @@
     return settings;
   }
 
+  $('settingsForm').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    $('settingsSave').disabled = true;
+    var res = await sb.from('store_settings').upsert({
+      id: 1,
+      settings: readSettings(),
+      updated_at: new Date().toISOString()
+    });
+    $('settingsSave').disabled = false;
+    setMsg('settingsMsg', res.error ? 'Save failed: ' + res.error.message : 'Settings saved. The store updates on the next visit.', Boolean(res.error));
+  });
+
   /* ---------- 5. Customer support settings ---------- */
   function fillSupport(sp) {
     $('sp_enabled').value = String(toBool(sp.enabled, true));
@@ -132,63 +157,75 @@
     };
   }
 
-  $('settingsForm').addEventListener('submit', async function (e) {
-    e.preventDefault();
-    $('settingsSave').disabled = true;
-    var res = await sb.from('store_settings').upsert({
-      id: 1,
-      settings: readSettings(),
-      updated_at: new Date().toISOString()
-    });
-    $('settingsSave').disabled = false;
-    setMsg('settingsMsg', res.error ? 'Save failed: ' + res.error.message : 'Settings saved. The store updates on the next visit.', Boolean(res.error));
-  });
-
-  /* ---------- 6. Support messages inbox ---------- */
+  /* ---------- 6. Support inbox (admins only, chat view) ----------
+     Visitors' messages are kept for 24 hours. A message whose sender asked
+     for an email copy is kept until it is emailed. The scheduled cleanup in
+     schema.sql deletes the rest. This view hides anything already expired. */
   async function loadMessages() {
-    var tbody = $('messages');
-    tbody.replaceChildren();
-    var res = await sb.from('support_messages').select('*').order('created_at', { ascending: false }).limit(100);
+    var chat = $('messages');
+    chat.replaceChildren();
+    var res = await sb.from('support_messages')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(INBOX_LIMIT);
     if (res.error) { setMsg('msgsMsg', 'Could not load messages: ' + res.error.message, true); return; }
-    setMsg('msgsMsg', res.data.length ? '' : 'No messages yet.', false);
-    res.data.forEach(function (row) { tbody.appendChild(buildMessageRow(row)); });
+
+    var now = new Date();
+    var live = res.data.filter(function (row) { return isLive(row, now); }).reverse();
+    setMsg('msgsMsg', live.length ? '' : 'No messages right now.', false);
+    live.forEach(function (row) { chat.appendChild(buildBubble(row, now)); });
+    chat.scrollTop = chat.scrollHeight;
   }
 
-  function cell(text, className) {
-    var td = document.createElement('td');
-    td.textContent = text || '';
-    if (className) td.className = className;
-    return td;
+  function isLive(row, now) {
+    return row.forward_email === true || new Date(row.expires_at) > now;
   }
 
-  function buildMessageRow(row) {
-    var tr = document.createElement('tr');
-    tr.appendChild(cell(formatDate(row.created_at)));
+  function timeLeft(row, now) {
+    if (row.forward_email) return 'Email copy requested';
+    var ms = new Date(row.expires_at) - now;
+    if (ms <= 0) return 'Expired';
+    var hours = Math.floor(ms / 3600000);
+    var minutes = Math.floor((ms % 3600000) / 60000);
+    return 'Deleted in ' + hours + 'h ' + minutes + 'm';
+  }
 
-    var from = document.createElement('td');
-    from.textContent = (row.name || '') + '\n' + (row.email || '');
-    from.style.whiteSpace = 'pre-line';
-    tr.appendChild(from);
+  function buildBubble(row, now) {
+    var item = document.createElement('article');
+    item.className = 'bubble' + (row.handled ? ' is-handled' : '');
 
-    tr.appendChild(cell(row.message, 'msg-text'));
+    var head = document.createElement('header');
+    head.className = 'bubble-head';
+    var who = document.createElement('strong');
+    who.textContent = row.name || 'Customer';
+    var when = document.createElement('time');
+    when.dateTime = row.created_at;
+    when.textContent = formatDate(row.created_at);
+    head.append(who, when);
 
-    var status = document.createElement('td');
-    var pill = document.createElement('span');
-    pill.className = 'pill ' + (row.handled ? 'on' : 'off');
-    pill.textContent = row.handled ? 'Handled' : 'Open';
-    status.appendChild(pill);
-    tr.appendChild(status);
+    var body = document.createElement('p');
+    body.className = 'bubble-text';
+    body.textContent = row.message || '';
 
-    var actions = document.createElement('td');
+    var foot = document.createElement('footer');
+    foot.className = 'bubble-foot';
+    var details = document.createElement('span');
+    var parts = [row.email || '', timeLeft(row, now)];
+    if (row.handled) parts.push('Handled');
+    details.textContent = parts.filter(Boolean).join(' | ');
+    var spacer = document.createElement('span');
+    spacer.className = 'spacer';
+
     var toggle = Object.assign(document.createElement('button'), {
       type: 'button', className: 'ghost', textContent: row.handled ? 'Reopen' : 'Mark handled'
     });
     toggle.addEventListener('click', function () { setHandled(row, !row.handled); });
     var del = Object.assign(document.createElement('button'), { type: 'button', className: 'danger', textContent: 'Delete' });
     del.addEventListener('click', function () { removeMessage(row); });
-    actions.append(toggle, del);
-    tr.appendChild(actions);
-    return tr;
+
+    foot.append(details, spacer, toggle, del);
+    item.append(head, body, foot);
+    return item;
   }
 
   async function setHandled(row, handled) {
@@ -330,6 +367,11 @@
   sb.auth.onAuthStateChange(function (event) {
     if (event === 'SIGNED_OUT') show('login');
   });
+
+  // Keep the inbox countdowns current while the dashboard is open.
+  setInterval(function () {
+    if (isAdminView()) loadMessages();
+  }, INBOX_REFRESH_MS);
 
   enterIfAdmin();
 })();

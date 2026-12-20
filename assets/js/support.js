@@ -116,7 +116,8 @@
         name: $('supportName').value.trim(),
         email: $('supportEmail').value.trim(),
         message: $('supportMessage').value.trim(),
-        page_url: location.href.slice(0, 500)
+        page_url: location.href.slice(0, 500),
+        forward_email: Boolean($('supportForwardEmail').checked)
       };
 
       sendButton.disabled = true;
@@ -127,7 +128,9 @@
         const { error } = await c.from('support_messages').insert(record);
         if (error) throw error;
         form.reset();
-        setStatus('Thank you. Your message was sent, and we will reply by email.');
+        setStatus(record.forward_email
+          ? 'Thank you. Your message was sent. We will reply by email and send a copy to you.'
+          : 'Thank you. Your message was sent. We will reply by email.');
       } catch (err) {
         const message = err.message === 'not-configured'
           ? 'Messages are not available yet. Please use email or phone.'

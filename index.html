@@ -259,6 +259,11 @@
         <input id="supportEmail" name="email" type="email" required autocomplete="email" maxlength="200">
         <label for="supportMessage">Message</label>
         <textarea id="supportMessage" name="message" required maxlength="1000"></textarea>
+        <label class="support-check" for="supportForwardEmail">
+          <input id="supportForwardEmail" type="checkbox">
+          <span>Email me a copy of this message</span>
+        </label>
+        <p class="support-note">Messages are kept for 24 hours and then deleted, unless you ask for an email copy.</p>
         <div class="hp" aria-hidden="true">
           <label for="supportWebsite">Leave this field empty</label>
           <input id="supportWebsite" name="website" tabindex="-1" autocomplete="off">

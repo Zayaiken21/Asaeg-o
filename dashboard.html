@@ -60,10 +60,16 @@
     th, td { text-align: left; padding: .55rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
     th { font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-soft); }
     .thumb { width: 56px; height: 42px; object-fit: cover; border-radius: 8px; background: #e0ecff; display: block; }
-    .pill { display: inline-block; padding: .15rem .55rem; border-radius: 999px; font-size: .78rem; font-weight: 800; }
-    .pill.on { background: #dcfce7; color: var(--good); }
-    .pill.off { background: #e2e8f0; color: var(--ink-soft); }
-    .msg-text { white-space: pre-wrap; max-width: 360px; }
+    /* ---- 6. Support inbox (admin chat view, deliberately different from the customer widget) ---- */
+    .chat { display: flex; flex-direction: column; gap: .8rem; max-height: 560px; overflow-y: auto; padding: .9rem; border-radius: 14px; background: linear-gradient(180deg, #eaf2ff, #f5f8fd); border: 1px solid var(--line); }
+    .bubble { background: #fff; border-left: 4px solid var(--blue-mid); border-radius: 12px; padding: .8rem 1rem; box-shadow: 0 4px 12px rgba(15, 23, 42, .06); max-width: 720px; }
+    .bubble.is-handled { border-left-color: #94a3b8; opacity: .75; }
+    .bubble-head { display: flex; justify-content: space-between; gap: .6rem; flex-wrap: wrap; font-size: .9rem; }
+    .bubble-head time { color: var(--ink-soft); font-size: .82rem; }
+    .bubble-text { white-space: pre-wrap; margin: .5rem 0; line-height: 1.5; }
+    .bubble-foot { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; font-size: .82rem; color: var(--ink-soft); }
+    .bubble-foot button { margin: 0; padding: .35rem .7rem; font-size: .82rem; }
+    .bubble-foot .spacer { flex: 1; }
   </style>
 </head>
 <body>
@@ -150,10 +156,8 @@
           <button class="ghost" type="button" id="msgsRefresh">Refresh</button>
         </div>
         <div class="msg" id="msgsMsg" role="status"></div>
-        <table>
-          <thead><tr><th>Date</th><th>From</th><th>Message</th><th>Status</th><th></th></tr></thead>
-          <tbody id="messages"></tbody>
-        </table>
+        <p class="hint">Only admins see this inbox. Messages are deleted 24 hours after they arrive, unless the sender asked for an email copy.</p>
+        <div class="chat" id="messages" aria-live="polite"></div>
       </section>
 
       <!-- B4. Items -->

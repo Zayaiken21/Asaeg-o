@@ -114,6 +114,21 @@ create table if not exists public.support_messages (
 );
 alter table public.support_messages enable row level security;
 
+-- Retention: messages are kept 24 hours unless the sender asked for an email
+-- copy (forward_email = true). A scheduled job deletes the rest every 15 minutes.
+alter table public.support_messages
+  add column if not exists forward_email boolean not null default false;
+alter table public.support_messages
+  add column if not exists expires_at timestamptz not null default (now() + interval '24 hours');
+create index if not exists support_messages_expires_idx on public.support_messages (expires_at);
+
+create extension if not exists pg_cron;
+select cron.schedule(
+  'purge-expired-support-messages',
+  '*/15 * * * *',
+  $$delete from public.support_messages where forward_email = false and expires_at < now()$$
+);
+
 create policy "anyone can send a support message"
   on public.support_messages for insert
   to anon, authenticated
