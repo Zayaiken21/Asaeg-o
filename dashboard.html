@@ -92,6 +92,16 @@
     .bubble-foot { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; font-size: .82rem; color: var(--ink-soft); }
     .bubble-foot button { margin: 0; padding: .4rem .75rem; font-size: .82rem; }
     .bubble-details { flex: 1 1 auto; min-width: 0; }
+    /* Compact message view: more messages fit on screen */
+    .chat { gap: .45rem; min-height: 260px; max-height: min(70vh, 640px); padding: .6rem; }
+    .bubble { padding: .5rem .7rem; max-width: 100%; }
+    .bubble-head { font-size: .78rem; }
+    .bubble-text { font-size: .9rem; line-height: 1.4; margin: .3rem 0; }
+    .bubble-text.is-clamped { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .bubble-foot { font-size: .75rem; gap: .35rem; }
+    .bubble-foot button { padding: .3rem .6rem; font-size: .76rem; }
+    .thread-btn { padding: .5rem .65rem; }
+    .threads { max-height: 640px; }
     /* Visitors panel */
     .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .7rem; margin: .8rem 0; }
     .stat { background: linear-gradient(180deg, #eaf2ff, #fff); border: 1px solid var(--line); border-radius: 12px; padding: .8rem; }

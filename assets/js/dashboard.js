@@ -287,7 +287,22 @@
     var del = Object.assign(document.createElement('button'), { type: 'button', className: 'danger', textContent: 'Delete' });
     del.addEventListener('click', function () { removeMessage(row); });
 
-    foot.append(details, toggle, del);
+    // Long messages start collapsed to three lines, with a button to show the rest.
+    var moreBtn = null;
+    if ((row.message || '').length > 160) {
+      body.classList.add('is-clamped');
+      moreBtn = Object.assign(document.createElement('button'), {
+        type: 'button', className: 'ghost', textContent: 'Show full message'
+      });
+      moreBtn.addEventListener('click', function () {
+        var collapsed = body.classList.toggle('is-clamped');
+        moreBtn.textContent = collapsed ? 'Show full message' : 'Show less';
+      });
+    }
+
+    foot.append(details);
+    if (moreBtn) foot.append(moreBtn);
+    foot.append(toggle, del);
     item.append(head, body, foot);
     return item;
   }
