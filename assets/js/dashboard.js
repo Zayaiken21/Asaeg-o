@@ -477,8 +477,23 @@
   var NY_ZONE = 'America/New_York';
   var nyDayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: NY_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
   var nyStampFormat = new Intl.DateTimeFormat('en-US', {
-    timeZone: NY_ZONE, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short'
+    timeZone: NY_ZONE, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'
   });
+  var dayLabelFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
+  var KIND_LABELS = {
+    view: 'Page view', section: 'Section read', time: 'Time on section', link: 'Link click',
+    buy: 'Buy click', checkout: 'Checkout started', support: 'Support message'
+  };
+  var SECTION_LABELS = {
+    top: 'Top of page', storefront: 'Storefront', 'Every item has a story': 'Our story', 'Featured items': 'Featured items',
+    how: 'How it works', shop: 'Shop', faq: 'Questions', 'Store': 'Store'
+  };
+  var SOURCE_LABELS = { direct: 'Direct (typed or bookmarked)', internal: 'Inside the store' };
+  function kindLabel(kind) { return KIND_LABELS[kind] || kind; }
+  function sectionLabel(name) { return SECTION_LABELS[name] || name; }
+  function sourceLabel(name) { return SOURCE_LABELS[name] || name; }
+  function dayLabel(ymd) { return dayLabelFormat.format(new Date(ymd + 'T12:00:00Z')); }
+  function count(n) { return typeof n === 'number' ? n.toLocaleString('en-US') : String(n); }
   var EVENT_ROW_LIMIT = 5000;
   var SERVER_ROW_CAP = 1000;   // the database returns at most this many rows per request by default
   var CLICK_KINDS = ['link', 'buy', 'checkout', 'support'];
@@ -517,7 +532,7 @@
       box.className = 'stat';
       var num = document.createElement('div');
       num.className = 'stat-num' + (pair[2] ? ' ' + pair[2] : '');
-      num.textContent = String(pair[1]);
+      num.textContent = count(pair[1]);
       var label = document.createElement('div');
       label.className = 'stat-label';
       label.textContent = pair[0];
@@ -555,7 +570,7 @@
     rows.forEach(function (values) {
       var tr = document.createElement('tr');
       values.forEach(function (v, i) {
-        var td = cell(String(v));
+        var td = cell(count(v));
         td.setAttribute('data-label', headers[i] || '');
         var max = maxes[i];
         var n = Number(v);
@@ -639,12 +654,13 @@
     var dailyRows = [];
     for (var i = 0; i < Math.min(days, 14); i++) {
       var day = nyDayFormat.format(new Date(Date.now() - i * 86400000));
-      dailyRows.push([day, perDay[day] || 0]);
+      dailyRows.push([dayLabel(day), perDay[day] || 0]);
     }
-    renderTable('daily', ['Day (New York)', 'Visits'], dailyRows);
+    renderTable('daily', ['Day', 'Visits'], dailyRows);
 
     renderTable('sources', ['Came from', 'Visits'],
-      topEntries(tally(views, function (r) { return r.source || 'direct'; }), 10));
+      topEntries(tally(views, function (r) { return r.source || 'direct'; }), 10)
+        .map(function (entry) { return [sourceLabel(entry[0]), entry[1]]; }));
 
     var sectionTotals = {};
     rows.forEach(function (r) {
@@ -658,15 +674,16 @@
         .sort(function (a, b) { return sectionTotals[b].seconds - sectionTotals[a].seconds; })
         .map(function (name) {
           var s = sectionTotals[name];
-          return [name, durationText(s.seconds), durationText(s.seconds / s.count)];
+          return [sectionLabel(name), durationText(s.seconds), durationText(s.seconds / s.count)];
         }));
 
-    renderTable('clicks', ['Click (type | target)', 'Count'],
-      topEntries(tally(clicks, function (r) { return r.kind + ' | ' + r.name; }), 15));
+    renderTable('clicks', ['What was tapped', 'Taps'],
+      topEntries(tally(clicks, function (r) { return kindLabel(r.kind) + ': ' + r.name; }), 15));
 
-    renderTable('recent', ['Time (NY)', 'Event', 'Name', 'Sec', 'From'],
+    renderTable('recent', ['When (NY)', 'Event', 'Where', 'Seconds', 'Came from'],
       rows.slice(0, 25).map(function (r) {
-        return [formatNY(r.created_at), r.kind, r.name, r.seconds == null ? '' : r.seconds, r.source || ''];
+        var where = (r.kind === 'section' || r.kind === 'time') ? sectionLabel(r.name) : r.name;
+        return [formatNY(r.created_at), kindLabel(r.kind), where, r.seconds == null ? '' : r.seconds, sourceLabel(r.source || 'direct')];
       }));
   }
 

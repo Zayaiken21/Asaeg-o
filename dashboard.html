@@ -432,6 +432,10 @@
       .compact tr:last-child { border-bottom: 1px solid #dbe8f9; }
       .stat-num { font-size: 1.6rem; }
     }
+    .card { padding: 1.1rem 1.05rem 1.2rem; }
+    .card h3 { margin: .9rem 0 .1rem; }
+    .card .hint { margin: 0 0 .5rem; font-size: .82rem; }
+    .stat { padding: .9rem .95rem .8rem; }
     @media (prefers-reduced-motion: reduce) { .card::before { animation: none; } }
   </style>
 </head>
@@ -491,14 +495,14 @@
         <div class="msg" id="analyticsMsg" role="status"></div>
         <div class="stats" id="stats"></div>
         <div class="split">
-          <div><h3>Visits per day</h3><div class="table-wrap compact" id="daily"></div></div>
-          <div><h3>Where visitors came from</h3><div class="table-wrap compact" id="sources"></div></div>
+          <div><h3>Visits per day</h3><p class="hint">Page loads for each New York day, newest first.</p><div class="table-wrap compact" id="daily"></div></div>
+          <div><h3>Where visitors came from</h3><p class="hint">How each visit started. Direct means typed in or bookmarked.</p><div class="table-wrap compact" id="sources"></div></div>
         </div>
         <div class="split">
-          <div><h3>Time spent per section</h3><div class="table-wrap compact" id="sections"></div></div>
-          <div><h3>Clicks</h3><div class="table-wrap compact" id="clicks"></div></div>
+          <div><h3>Time spent per section</h3><p class="hint">How long visitors stayed on each part of the store.</p><div class="table-wrap compact" id="sections"></div></div>
+          <div><h3>Clicks</h3><p class="hint">Everything visitors tapped, most tapped first.</p><div class="table-wrap compact" id="clicks"></div></div>
         </div>
-        <h3>Recent activity</h3>
+        <h3>Recent activity</h3><p class="hint">The 25 latest events, newest first, in New York time.</p>
         <div class="table-wrap compact" id="recent"></div>
       </section>
 
