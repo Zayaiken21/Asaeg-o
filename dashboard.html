@@ -241,8 +241,17 @@
     #clicks th:nth-child(2) { width: 20%; }
     #daily th:nth-child(1), #sources th:nth-child(1), #sections th:nth-child(1) { width: 52%; }
     #sections th:nth-child(2), #sections th:nth-child(3) { width: 24%; }
-    #items table { font-size: .8rem; }
-    #items th, #items td { padding: .4rem .45rem; }
+    /* All items: seven columns that fit the screen width */
+    .items-table th:nth-child(1) { width: 14%; }
+    .items-table th:nth-child(2) { width: 14%; }
+    .items-table th:nth-child(3) { width: 26%; }
+    .items-table th:nth-child(4) { width: 12%; }
+    .items-table th:nth-child(5) { width: 9%; }
+    .items-table th:nth-child(6) { width: 12%; }
+    .items-table th:nth-child(7) { width: 13%; }
+    .items-table .thumb { width: 36px; height: 36px; object-fit: cover; border-radius: 8px; display: block; }
+    .items-table td button, .items-table td .btn { white-space: nowrap; font-size: .7rem; padding: .3rem .4rem; min-height: 32px; }
+    .items-table td { white-space: normal; }
     th, td { text-align: left; padding: .6rem .6rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
     th { font-size: .74rem; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-soft); background: #f4f8fe; position: sticky; top: 0; }
     tbody tr:hover td { background: #f7fbff; }
@@ -485,7 +494,7 @@
 
       <section class="card" aria-labelledby="itemsTitle">
         <h2 id="itemsTitle">All items</h2>
-        <div class="table-wrap">
+        <div class="table-wrap compact items-table">
           <table>
             <thead><tr><th>Photo</th><th>SKU</th><th>Title</th><th>Price</th><th>Qty</th><th>On store</th><th>Actions</th></tr></thead>
             <tbody id="rows"></tbody>
