@@ -879,14 +879,14 @@ dialog[open] { animation: dialog-in .5s var(--ease-out) both; }
   animation: liquid 6s ease-in-out infinite;
 }
 .ai-count { font-size: .8rem; font-weight: 800; }
-.ai-count.good, .ai-launch-count.good {
+.ai-count.good {
   background: linear-gradient(90deg, #22c55e, #2563eb, #67e8f9, #2563eb, #22c55e);
   background-size: 300% 100%;
   -webkit-background-clip: text; background-clip: text; color: transparent;
   animation: liquid 6s ease-in-out infinite;
   filter: drop-shadow(0 0 8px rgba(34, 197, 94, .55));
 }
-.ai-count.bad, .ai-launch-count.bad {
+.ai-count.bad {
   background: linear-gradient(90deg, #fca5a5, #ef4444, #fecaca, #ef4444, #fca5a5);
   background-size: 300% 100%;
   -webkit-background-clip: text; background-clip: text; color: transparent;
@@ -1040,4 +1040,23 @@ html, body { overflow-x: hidden; overflow-x: clip; max-width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .card, .slab-media, .logo-stream, .logo-drop, .logo-bar { animation: none !important; }
+}
+
+/* 21  Admin Help button: clear glossy count chip, compact on phones */
+.ai-launch-count {
+  min-width: 1.9rem; height: 1.9rem; padding: 0 .55rem; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 999px; background: linear-gradient(180deg, #ffffff, #e0f2fe); color: #0b1f3a;
+  font-size: .9rem; font-weight: 900; line-height: 1;
+  box-shadow: inset 0 -2px 0 rgba(11, 31, 58, .18), 0 0 0 3px rgba(255, 255, 255, .18);
+}
+.ai-launch-count.good { color: #14532d; box-shadow: inset 0 -2px 0 rgba(11, 31, 58, .18), 0 0 0 3px rgba(34, 197, 94, .35), 0 0 16px rgba(34, 197, 94, .8); }
+.ai-launch-count.bad { color: #7f1d1d; box-shadow: inset 0 -2px 0 rgba(11, 31, 58, .18), 0 0 0 3px rgba(239, 68, 68, .3), 0 0 14px rgba(239, 68, 68, .6); }
+@media (max-width: 640px) {
+  .ai-launch { min-width: 0; min-height: 48px; padding: .5rem .85rem .5rem .8rem; font-size: .92rem; gap: .5rem; }
+  .ai-launch-count { min-width: 1.7rem; height: 1.7rem; font-size: .85rem; }
+}
+
+/* 22  Header buttons stay on one line */
+.account-btn, .admin-link-btn, .nav-link, .site-nav a {
+  white-space: nowrap;
 }
