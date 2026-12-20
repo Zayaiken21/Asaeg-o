@@ -1,6 +1,24 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <!-- =====================================================================
+       index.html: the storefront page
+       Structure
+         <head>          search-engine tags, stylesheet, scripts
+         <header>        brand and navigation
+         <main>
+           1. Hero      headline and featured showcase
+           2. Story     one short paragraph
+           3. Featured  side-by-side rail
+           4. Shop      search, filters and all items
+           5. How       three ordering steps
+           6. Questions FAQ (filled from settings)
+         <footer>
+         <dialog>        checkout and account
+         <aside>         customer support widget (bottom right by default)
+       Styles: assets/css/site.css
+       Scripts: assets/js/config.js, support.js, store.js
+       ===================================================================== -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Used and New Items for Sale | Asaeg-o Store</title>
@@ -15,421 +33,151 @@
   <meta name="twitter:card" content="summary">
   <meta name="theme-color" content="#0b1f3a">
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-  <link rel="dns-prefetch" href="https://www.paypal.com">
-  <link rel="dns-prefetch" href="https://checkout.stripe.com">
-  <style>
-    :root {
-      --navy: #0b1f3a; --navy-deep: #061229; --blue: #1d4f91; --blue-mid: #2563eb; --sky: #3b82f6; --cyan: #67e8f9;
-      --ink: #0f172a; --ink-soft: #475569; --paper: #f5f8fd; --card: #ffffff; --line: #dbe6f5;
-      --ok: #047857; --warn: #92400e; --bad: #991b1b; --radius: 16px;
-      --shadow: 0 1px 2px rgba(15,23,42,.06), 0 8px 24px rgba(15,23,42,.08);
-      --shadow-hover: 0 2px 4px rgba(15,23,42,.08), 0 16px 40px rgba(37,99,235,.18);
-    }
-    *, *::before, *::after { box-sizing: border-box; }
-    * { margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
-    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: var(--ink); background: var(--paper); line-height: 1.5; -webkit-font-smoothing: antialiased; }
-    img { max-width: 100%; display: block; }
-    a { color: var(--blue-mid); }
-    svg.i { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-    .wrap { width: min(1160px, calc(100% - 2.5rem)); margin-inline: auto; }
-    :focus-visible { outline: 3px solid rgba(37,99,235,.5); outline-offset: 2px; }
-
-    /* Top bar */
-    .topbar { position: sticky; top: 0; z-index: 20; background: var(--navy); color: #fff; box-shadow: 0 2px 12px rgba(2,8,23,.25); }
-    .topbar .wrap { display: flex; align-items: center; gap: 1rem; min-height: 64px; }
-    .brand { font-weight: 900; font-size: 1.15rem; text-decoration: none; color: #fff; }
-    .brand span { color: var(--cyan); }
-    .topbar nav { margin-left: auto; display: flex; gap: 1.25rem; align-items: center; }
-    .topbar nav a { color: #dbeafe; text-decoration: none; font-weight: 600; font-size: .95rem; }
-    .topbar nav a:hover { color: #fff; text-decoration: underline; }
-    .acct { font: inherit; font-weight: 700; font-size: .92rem; color: #fff; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.4); border-radius: 10px; padding: .45rem .9rem; cursor: pointer; min-height: 40px; }
-    .acct:hover { background: rgba(255,255,255,.2); }
-    .skip { position: absolute; left: -999px; }
-    .skip:focus { left: 1rem; top: 1rem; background: #fff; color: var(--ink); padding: .5rem 1rem; border-radius: 8px; z-index: 50; }
-
-    /* Hero */
-    .hero { position: relative; overflow: hidden; color: #fff; padding: 3.25rem 0 4.5rem; background: radial-gradient(60% 80% at 85% 0%, rgba(103,232,249,.3), transparent 60%), linear-gradient(120deg, var(--navy-deep), var(--navy) 40%, var(--blue) 75%, var(--sky)); }
-    .hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 48px; background: var(--paper); clip-path: polygon(0 100%, 100% 0, 100% 100%); }
-    .hero .wrap { position: relative; z-index: 1; }
-
-    /* 3D showcase: featured items float in depth and follow the pointer */
-    .hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 2rem; align-items: center; }
-    @media (max-width: 899px) { .hero-grid { grid-template-columns: 1fr; } }
-    .stage { display: none; position: relative; height: 380px; perspective: 1400px; perspective-origin: 50% 35%; }
-    @media (min-width: 900px) { .stage { display: block; } }
-    .stage[hidden] { display: none !important; }
-    .stage::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: 8px; height: 40px; background: radial-gradient(closest-side, rgba(2,8,23,.55), transparent); filter: blur(6px); }
-    .stage-inner { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(calc(var(--py, 0) * -14deg)) rotateY(calc(var(--px, 0) * 18deg)); transition: transform .5s cubic-bezier(.2,.7,.2,1); }
-    .slab { position: absolute; left: 50%; top: 50%; width: 240px; padding: 12px 12px 14px; border-radius: 18px; background: #fff; color: var(--ink); transform-style: preserve-3d; transition: transform .6s cubic-bezier(.2,.7,.2,1), filter .4s ease; box-shadow: 0 1px 0 #cbd5e1, 0 2px 0 #cbd5e1, 0 3px 0 #b6c6dc, 0 26px 40px rgba(2,8,23,.4); }
-    .slab.s0 { transform: translate(-50%, -50%) translateZ(90px); z-index: 3; }
-    .slab.s1 { transform: translate(calc(-50% - 190px), -40%) translateZ(-40px) rotateY(26deg) scale(.88); z-index: 2; filter: saturate(.9); }
-    .slab.s2 { transform: translate(calc(-50% + 190px), -40%) translateZ(-40px) rotateY(-26deg) scale(.88); z-index: 2; filter: saturate(.9); }
-    .slab-media { aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; background: linear-gradient(135deg, #e0ecff, #c7dcfb); display: grid; place-items: center; font-weight: 900; font-size: 2rem; color: var(--blue); transform: translateZ(30px); }
-    .slab-media img { width: 100%; height: 100%; object-fit: cover; }
-    .slab-name { font-weight: 800; font-size: .95rem; margin: .6rem .2rem .1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transform: translateZ(20px); }
-    .slab .stock { margin: 0 .2rem; font-size: .8rem; }
-    .slab-row { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: .5rem .2rem 0; transform: translateZ(24px); }
-    .slab-row .price { font-size: 1.2rem; }
-    .slab .slab-buy { min-height: 40px; width: auto; margin: 0; padding: .4rem .9rem; font-size: .92rem; }
-    .orb { position: absolute; border-radius: 50%; pointer-events: none; filter: blur(30px); opacity: .5; background: radial-gradient(circle at 30% 30%, #a5f3fc, rgba(59,130,246,.4) 60%, transparent 70%); animation: floatOrb 16s ease-in-out infinite; }
-    .orb.o1 { width: 280px; height: 280px; right: -60px; top: -80px; }
-    .orb.o2 { width: 200px; height: 200px; left: -70px; bottom: 40px; animation-duration: 20s; animation-delay: -6s; }
-    @keyframes floatOrb { 0%,100% { transform: translate3d(0,0,0) scale(1); } 50% { transform: translate3d(18px,-22px,0) scale(1.06); } }
-    .eyebrow { font-size: .8rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--cyan); }
-    .hero h1 { font-size: clamp(2rem, 4.4vw, 2.9rem); font-weight: 900; line-height: 1.12; margin: .5rem 0 .75rem; max-width: 20ch; }
-    .hero .lead { font-size: 1.1rem; color: #dbeafe; max-width: 56ch; }
-    .cta-row { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
-    .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; font: inherit; font-weight: 800; font-size: 1rem; text-decoration: none; cursor: pointer; min-height: 48px; padding: .8rem 1.35rem; border-radius: 12px; border: 0; transition: transform .15s ease, box-shadow .2s ease, background-color .2s ease; }
-    .btn-light { color: var(--navy); background: #fff; box-shadow: 0 5px 0 #94a3b8, 0 14px 26px rgba(2,8,23,.35); transition: transform .12s ease, box-shadow .12s ease; }
-    .btn-light:hover { transform: translateY(-1px); box-shadow: 0 6px 0 #94a3b8, 0 18px 30px rgba(2,8,23,.4); }
-    .btn-light:active { transform: translateY(4px); box-shadow: 0 1px 0 #94a3b8, 0 4px 10px rgba(2,8,23,.3); }
-    .btn-ghost { color: #fff; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.45); }
-    .btn-ghost:hover { background: rgba(255,255,255,.2); }
-
-    /* Trust badges */
-    .badges { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); list-style: none; }
-    .badge { display: flex; gap: .75rem; align-items: center; padding: .9rem 1rem; border-radius: 14px; background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow); font-size: .93rem; font-weight: 700; color: var(--ink); }
-    .badge .ico { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; color: var(--blue-mid); background: #eaf2ff; flex: none; }
-    .badge small { display: block; font-weight: 500; color: var(--ink-soft); font-size: .84rem; }
-    .hero .badges { margin-top: 2rem; }
-    .hero .badge { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.22); box-shadow: none; color: #fff; }
-    .hero .badge .ico { background: rgba(255,255,255,.15); color: var(--cyan); }
-    .hero .badge small { color: #dbeafe; }
-
-    /* Story */
-    .story { display: grid; gap: 1.25rem; grid-template-columns: 1.2fr .8fr; margin-top: -2.2rem; position: relative; z-index: 2; }
-    @media (max-width: 820px) { .story { grid-template-columns: 1fr; } }
-    .story-card { background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 1.8rem; box-shadow: 0 18px 50px rgba(15,23,42,.12); }
-    .story-card h2 { font-size: 1.5rem; margin-bottom: .5rem; }
-    .story-card p { color: var(--ink-soft); }
-    .stack { display: grid; gap: .75rem; align-content: start; }
-
-    h2.section { font-size: 1.5rem; font-weight: 850; }
-    .section-head { display: flex; align-items: end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin: 2.8rem 0 1rem; }
-    .section-head p { color: var(--ink-soft); font-size: .95rem; }
-
-    /* Featured rail */
-    .arrows { display: flex; gap: .5rem; }
-    .arrow { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: #fff; cursor: pointer; color: var(--ink); box-shadow: var(--shadow); font-size: 1.1rem; display: grid; place-items: center; }
-    .arrow:hover { background: #eff6ff; }
-    .rail { display: flex; gap: 1.1rem; overflow-x: auto; scroll-snap-type: x mandatory; padding: .4rem .2rem 1.1rem; scrollbar-width: thin; list-style: none; }
-    .rail > li { flex: 0 0 min(270px, 80vw); scroll-snap-align: start; }
-
-    /* Controls */
-    .controls { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-bottom: .9rem; }
-    .search { flex: 1 1 280px; font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: .75rem 1rem; min-height: 48px; }
-    select { font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: .7rem .9rem; min-height: 48px; }
-    .segment { display: flex; flex-wrap: wrap; gap: .5rem; }
-    .chip-btn { font: inherit; font-weight: 700; font-size: .9rem; cursor: pointer; min-height: 40px; padding: .4rem .9rem; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--ink); }
-    .chip-btn[aria-pressed="true"] { background: var(--blue-mid); border-color: var(--blue-mid); color: #fff; }
-    .count { color: var(--ink-soft); font-weight: 600; font-size: .92rem; margin-bottom: .9rem; }
-    .more-wrap { display: flex; justify-content: center; margin-top: 1.5rem; }
-    .more { min-width: 200px; padding: .7rem 1.2rem; }
-
-    /* Product cards */
-    .grid { display: grid; gap: 1.2rem; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); list-style: none; }
-    .card { position: relative; display: flex; flex-direction: column; height: 100%; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 1px 0 #d6e2f3, 0 2px 0 #d6e2f3, 0 14px 26px rgba(15,23,42,.1); transform-style: preserve-3d; transform: perspective(900px) translateY(var(--lift, 0px)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .35s cubic-bezier(.2,.7,.2,1), box-shadow .3s ease; will-change: transform; }
-    .card:hover { --lift: -6px; box-shadow: 0 1px 0 #cfdcef, 0 2px 0 #cfdcef, 0 30px 46px rgba(37,99,235,.2); }
-    .glare { position: absolute; inset: 0; border-radius: var(--radius); background: radial-gradient(circle at var(--gx, 50%) var(--gy, 0%), rgba(255,255,255,.55), transparent 55%); opacity: 0; transition: opacity .3s ease; pointer-events: none; z-index: 3; }
-    .card:hover .glare { opacity: 1; }
-    .media { position: relative; aspect-ratio: 4 / 3; border-radius: var(--radius) var(--radius) 0 0; overflow: hidden; background: linear-gradient(135deg, #e0ecff, #c7dcfb); display: grid; place-items: center; color: var(--blue); font-weight: 900; font-size: 2.4rem; transform: translateZ(28px); }
-    .media img { width: 100%; height: 100%; object-fit: cover; }
-    .tag { position: absolute; top: .7rem; left: .7rem; font-size: .75rem; font-weight: 800; padding: .25rem .6rem; border-radius: 999px; background: #fff; color: var(--ink); box-shadow: 0 2px 8px rgba(15,23,42,.15); }
-    .body { padding: 1rem 1.05rem 1.1rem; display: flex; flex-direction: column; gap: .4rem; flex: 1; }
-    .meta { font-size: .83rem; color: var(--ink-soft); font-weight: 600; }
-    .title { font-size: 1.02rem; font-weight: 800; line-height: 1.3; }
-    .price { font-size: 1.45rem; font-weight: 900; }
-    .stock { font-size: .88rem; font-weight: 700; }
-    .stock.in { color: var(--ok); }
-    .stock.low { color: var(--warn); }
-    .stock.out { color: var(--bad); }
-    .card-actions { margin-top: auto; display: grid; gap: .4rem; padding-top: .5rem; }
-    .buy { font: inherit; font-weight: 850; font-size: 1rem; cursor: pointer; min-height: 48px; color: #fff; border: 0; border-radius: 12px; background: linear-gradient(90deg, var(--blue), var(--blue-mid)); box-shadow: 0 6px 0 #1e3a8a, 0 12px 20px rgba(37,99,235,.3); transition: transform .12s ease, box-shadow .12s ease, filter .2s ease; }
-    .buy:hover { filter: brightness(1.07); transform: translateY(-1px); box-shadow: 0 7px 0 #1e3a8a, 0 16px 26px rgba(37,99,235,.36); }
-    .buy:active { transform: translateY(5px); box-shadow: 0 1px 0 #1e3a8a, 0 4px 8px rgba(37,99,235,.25); }
-    .buy:disabled { background: #cbd5e1; color: #334155; box-shadow: none; cursor: not-allowed; transform: none; filter: none; }
-    .view { font-size: .86rem; text-align: center; font-weight: 700; }
-    .empty { grid-column: 1 / -1; text-align: center; padding: 2.5rem 1rem; background: #fff; border: 1px dashed #b8cbe6; border-radius: var(--radius); color: var(--ink-soft); font-weight: 600; }
-    .reveal { opacity: 0; transform: translateY(12px); transition: opacity .5s ease, transform .5s ease; }
-    .reveal.in { opacity: 1; transform: none; }
-
-    /* How it works + FAQ */
-    .steps { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); list-style: none; }
-    .steps li { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 1.2rem; box-shadow: var(--shadow); }
-    .steps .n { width: 34px; height: 34px; border-radius: 50%; background: var(--blue-mid); color: #fff; font-weight: 900; display: grid; place-items: center; margin-bottom: .6rem; }
-    .steps h3 { font-size: 1rem; margin-bottom: .25rem; }
-    .steps p { color: var(--ink-soft); font-size: .94rem; }
-    details { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: .85rem 1.1rem; margin-bottom: .55rem; }
-    summary { font-weight: 800; cursor: pointer; }
-    details p { margin-top: .5rem; color: var(--ink-soft); }
-
-    /* Footer */
-    footer { background: var(--navy); color: #cbd5e1; padding: 2.5rem 0 1.5rem; margin-top: 3rem; font-size: .92rem; }
-    footer .badges { margin-bottom: 2rem; }
-    footer .badge { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.15); box-shadow: none; color: #fff; }
-    footer .badge .ico { background: rgba(255,255,255,.12); color: var(--cyan); }
-    footer .badge small { color: #94a3b8; }
-    .foot-row { display: flex; flex-wrap: wrap; gap: 1rem 2rem; justify-content: space-between; border-top: 1px solid rgba(255,255,255,.12); padding-top: 1.2rem; }
-    footer a { color: #fff; }
-    .copy { color: #94a3b8; font-size: .85rem; }
-
-    /* ---------- Whole-site depth ---------- */
-    .topbar { box-shadow: 0 4px 0 #061229, 0 18px 30px rgba(2,8,23,.35); }
-    .hero h1 { text-shadow: 0 1px 0 #1e40af, 0 2px 0 #1e3a8a, 0 3px 0 #1e3a8a, 0 12px 24px rgba(2,8,23,.45); }
-    h2.section, .story-card h2 { text-shadow: 0 1px 0 #c7d7ee, 0 2px 0 #b6c9e6, 0 8px 14px rgba(15,23,42,.12); }
-
-    .tilt { transform-style: preserve-3d; transform: perspective(900px) translateY(var(--lift, 0px)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .35s cubic-bezier(.2,.7,.2,1), box-shadow .3s ease; will-change: transform; }
-    .tilt:hover { --lift: -4px; }
-    .badge.tilt { box-shadow: 0 1px 0 #d6e2f3, 0 2px 0 #d6e2f3, 0 12px 22px rgba(15,23,42,.1); }
-    .badge.tilt:hover { box-shadow: 0 1px 0 #cfdcef, 0 2px 0 #cfdcef, 0 22px 34px rgba(37,99,235,.2); }
-    .story-card { box-shadow: 0 2px 0 #d6e2f3, 0 4px 0 #cfdcef, 0 26px 50px rgba(15,23,42,.14); }
-    .steps li { box-shadow: 0 2px 0 #d6e2f3, 0 14px 24px rgba(15,23,42,.08); }
-    .steps li.tilt:hover { box-shadow: 0 2px 0 #cfdcef, 0 26px 40px rgba(37,99,235,.18); }
-
-    .chip-btn { box-shadow: 0 3px 0 #cbd9ee; transition: transform .12s ease, box-shadow .12s ease, background-color .2s ease; }
-    .chip-btn:hover { transform: translateY(-1px); }
-    .chip-btn:active { transform: translateY(3px); box-shadow: 0 0 0 #cbd9ee; }
-    .chip-btn[aria-pressed="true"] { box-shadow: 0 3px 0 #1e3a8a; }
-    .arrow { box-shadow: 0 4px 0 #cbd9ee, 0 10px 16px rgba(15,23,42,.1); transition: transform .12s ease, box-shadow .12s ease, background .2s ease; }
-    .arrow:active { transform: translateY(3px); box-shadow: 0 1px 0 #cbd9ee; }
-    .acct { box-shadow: 0 3px 0 rgba(0,0,0,.3); }
-    .acct:active { transform: translateY(2px); box-shadow: none; }
-
-    /* Sections rise into place in 3D as you scroll */
-    .sec-in { opacity: 0; transform: perspective(1100px) rotateX(10deg) translateY(44px); transform-origin: 50% 0; transition: opacity .8s ease, transform .9s cubic-bezier(.2,.7,.2,1); }
-    .sec-in.in { opacity: 1; transform: none; }
-
-    /* Dialogs open with depth */
-    dialog[open] { animation: dialogIn .5s cubic-bezier(.2,.7,.2,1) both; }
-    @keyframes dialogIn { from { opacity: 0; transform: perspective(1200px) rotateX(14deg) translateY(36px) scale(.96); } to { opacity: 1; transform: none; } }
-
-    /* Dialogs */
-    dialog { margin: auto; position: fixed; inset: 0; width: min(880px, calc(100% - 2rem)); height: fit-content; max-height: calc(100vh - 2rem); overflow: auto; border: 0; border-radius: 20px; padding: 0; color: var(--ink); background: #fff; box-shadow: 0 30px 80px rgba(2,8,23,.4); }
-    dialog::backdrop { background: rgba(2,8,23,.6); }
-    .pay { display: grid; grid-template-columns: 1fr 1.1fr; }
-    @media (max-width: 760px) { .pay { grid-template-columns: 1fr; } }
-    .pay-left { background: linear-gradient(160deg, var(--navy), var(--blue)); color: #fff; padding: 1.8rem; }
-    .pay-left h2 { font-size: 1.2rem; margin-bottom: 1rem; }
-    .pay-item { display: flex; gap: .9rem; align-items: center; }
-    .thumb { width: 84px; height: 84px; border-radius: 12px; flex: none; overflow: hidden; background: rgba(255,255,255,.15); display: grid; place-items: center; font-weight: 900; font-size: 1.4rem; }
-    .thumb img { width: 100%; height: 100%; object-fit: cover; }
-    .pay-item .name { font-weight: 800; line-height: 1.3; }
-    .pay-item .sub { color: #dbeafe; font-size: .88rem; }
-    .lines { margin-top: 1.2rem; border-top: 1px solid rgba(255,255,255,.2); padding-top: 1rem; display: grid; gap: .55rem; font-size: .95rem; }
-    .lines div { display: flex; justify-content: space-between; gap: 1rem; }
-    .lines .total { font-weight: 900; font-size: 1.15rem; border-top: 1px solid rgba(255,255,255,.2); padding-top: .6rem; margin-top: .2rem; }
-    .pay-left .detail { margin-top: 1.2rem; display: grid; gap: .6rem; font-size: .9rem; color: #dbeafe; }
-    .pay-left .detail div { display: flex; gap: .6rem; align-items: flex-start; }
-    .pay-left .detail svg.i { color: var(--cyan); width: 18px; height: 18px; margin-top: 2px; }
-    .pay-right { padding: 1.8rem; position: relative; }
-    .pay-right h2 { font-size: 1.2rem; margin-bottom: .2rem; }
-    .pay-right .lead { color: var(--ink-soft); font-size: .92rem; margin-bottom: 1rem; }
-    .close { position: absolute; top: .9rem; right: .9rem; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: #fff; cursor: pointer; font-size: 1.3rem; line-height: 1; color: var(--ink-soft); }
-    .methods { display: grid; gap: .65rem; }
-    .method { display: grid; grid-template-columns: auto 1fr; gap: .2rem .8rem; align-items: start; padding: .9rem 1rem; border: 2px solid var(--line); border-radius: 14px; cursor: pointer; background: #fff; transition: border-color .2s ease, background .2s ease; }
-    .method:has(input:checked) { border-color: var(--blue-mid); background: #f0f6ff; }
-    .method input { margin-top: 4px; width: 18px; height: 18px; accent-color: var(--blue-mid); }
-    .method .mt { font-weight: 800; }
-    .method .md { grid-column: 2; color: var(--ink-soft); font-size: .88rem; }
-    .method.off { opacity: .55; cursor: not-allowed; }
-    .next { margin-top: 1.1rem; font-size: .9rem; color: var(--ink-soft); background: var(--paper); border-radius: 12px; padding: .8rem 1rem; }
-    .next strong { color: var(--ink); }
-    .pay-actions { margin-top: 1.2rem; display: grid; gap: .55rem; }
-    .pay-go { font: inherit; font-weight: 900; font-size: 1.05rem; min-height: 54px; border: 0; border-radius: 12px; color: #fff; cursor: pointer; background: linear-gradient(90deg, var(--blue), var(--blue-mid)); box-shadow: 0 8px 20px rgba(37,99,235,.3); }
-    .pay-go:disabled { background: #cbd5e1; color: #334155; box-shadow: none; cursor: not-allowed; }
-    .pay-back { font: inherit; font-weight: 700; background: none; border: 0; color: var(--ink-soft); cursor: pointer; padding: .4rem; }
-    .pay-secure { display: flex; gap: .5rem; align-items: center; justify-content: center; font-size: .82rem; color: var(--ink-soft); margin-top: .4rem; }
-    .pay-secure svg.i { width: 16px; height: 16px; color: var(--ok); }
-
-    .acct-box { padding: 1.8rem; max-width: 440px; margin: 0 auto; }
-    .acct-box h2 { font-size: 1.3rem; margin-bottom: .3rem; }
-    .acct-box .lead { color: var(--ink-soft); font-size: .93rem; margin-bottom: 1rem; }
-    .acct-box label { display: block; font-weight: 700; font-size: .9rem; margin: .7rem 0 .3rem; }
-    .acct-box input { width: 100%; font: inherit; padding: .7rem .9rem; border-radius: 10px; border: 1px solid var(--line); }
-    .btn-blue { width: 100%; margin-top: 1rem; font: inherit; font-weight: 850; min-height: 50px; border: 0; border-radius: 12px; color: #fff; cursor: pointer; background: linear-gradient(90deg, var(--blue), var(--blue-mid)); }
-    .btn-blue:disabled { background: #cbd5e1; color: #334155; cursor: not-allowed; }
-    .link-btn { font: inherit; font-weight: 700; background: none; border: 0; color: var(--blue-mid); cursor: pointer; padding: .5rem 0; margin-top: .5rem; }
-    .form-msg { margin-top: .7rem; font-size: .9rem; color: var(--ink-soft); min-height: 1.2em; }
-    .form-msg.err { color: var(--bad); }
-
-    @media (max-width: 640px) {
-      .topbar nav a.hide-sm { display: none; }
-      .hero { padding: 2.5rem 0 3.5rem; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
-    }
-  </style>
+  <link rel="stylesheet" href="assets/css/site.css">
+  <script src="assets/js/config.js" defer></script>
+  <script src="assets/js/support.js" defer></script>
+  <script src="assets/js/store.js" defer></script>
 </head>
 <body>
-  <a class="skip" href="#shop">Skip to items</a>
+  <a class="skip-link" href="#shop">Skip to items</a>
 
-  <header class="topbar">
-    <div class="wrap">
-      <a class="brand" href="#top" id="brand">Asaeg-o<span> Store</span></a>
-      <nav aria-label="Main">
+  <!-- ===================== HEADER ===================== -->
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="#top">Asaeg-o<span> Store</span></a>
+      <nav class="site-nav" aria-label="Main">
         <a href="#shop">Shop</a>
         <a class="hide-sm" href="#how">How it works</a>
-        <a class="hide-sm" href="#faq">FAQ</a>
-        <button class="acct" type="button" id="acctBtn">Sign in</button>
+        <a class="hide-sm" href="#faq">Questions</a>
+        <button class="account-btn" type="button" id="acctBtn">Sign in</button>
       </nav>
     </div>
   </header>
 
-  <section class="hero" id="top" aria-labelledby="page-title">
-    <span class="orb o1" aria-hidden="true"></span>
-    <span class="orb o2" aria-hidden="true"></span>
-    <div class="wrap hero-grid">
-      <div class="hero-copy">
-      <p class="eyebrow" id="heroEyebrow">Asaeg-o Store</p>
-      <h1 id="page-title"><span id="heroTitle">Pre-loved and new items, clearly priced</span></h1>
-      <p class="lead" id="heroLead">Each item shows its condition, price and stock before you buy.</p>
-      <div class="cta-row">
-        <a class="btn btn-light" href="#shop">Shop all items</a>
-        <a class="btn btn-ghost" href="#how">How ordering works</a>
-      </div>
-      <ul class="badges" aria-label="Why shop here">
-        <li class="badge">
-          <span class="ico" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
-          <span>Secure checkout<small>Card or PayPal, processed by the provider</small></span>
-        </li>
-        <li class="badge">
-          <span class="ico" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></span>
-          <span>Condition stated<small>New, like new or good on every item</small></span>
-        </li>
-        <li class="badge">
-          <span class="ico" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M3 7h18v12H3z"/><path d="M3 7l9-4 9 4"/></svg></span>
-          <span>Live stock<small>Quantities are shown on each item</small></span>
-        </li>
-        <li class="badge">
-          <span class="ico" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span>
-          <span>Listed publicly<small>Items also appear on eBay and Facebook Marketplace</small></span>
-        </li>
-      </ul>
-      </div>
-      <div class="stage" id="stage" aria-label="Featured items">
-        <div class="stage-inner" id="stageInner"></div>
-      </div>
-    </div>
-  </section>
-
-  <div class="wrap">
-    <section class="story" aria-labelledby="story-title">
-      <article class="story-card">
-        <h2 id="story-title">Every item has a story</h2>
-        <p id="storyBody1">Each piece here is checked, described honestly and priced clearly. Take your time, compare, and reach out if you need a hand.</p>
-      </article>
-      <aside class="stack" aria-label="Store details">
-        <div class="badge"><span class="ico" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M12 22s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg></span><span>Shipping details<small id="shipNote">See the questions below</small></span></div>
-        <div class="badge"><span class="ico" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M9 9h6v6H9z"/></svg></span><span>New items added often<small>Check back for fresh listings</small></span></div>
-      </aside>
-    </section>
-
-    <section aria-labelledby="featured-title">
-      <div class="section-head">
-        <div>
-          <h2 class="section" id="featured-title">Featured items</h2>
-          <p>Scroll side to side to browse.</p>
+  <main>
+    <!-- ===================== 1. HERO ===================== -->
+    <section class="hero" id="top" aria-labelledby="page-title">
+      <span class="orb orb-1" aria-hidden="true"></span>
+      <span class="orb orb-2" aria-hidden="true"></span>
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow" id="heroEyebrow">Asaeg-o Store</p>
+          <h1 id="page-title"><span id="heroTitle">Pre-loved and new items, clearly priced</span></h1>
+          <p class="lead" id="heroLead">Each item shows its condition, price and stock before you buy.</p>
+          <div class="cta-row">
+            <a class="btn btn-light" href="#shop">Shop all items</a>
+            <a class="btn btn-ghost" href="#how">How ordering works</a>
+          </div>
         </div>
-        <div class="arrows">
-          <button class="arrow" type="button" id="railPrev" aria-label="Scroll featured items left">&#8592;</button>
-          <button class="arrow" type="button" id="railNext" aria-label="Scroll featured items right">&#8594;</button>
+        <div class="stage" id="stage" aria-label="Featured items">
+          <div class="stage-inner" id="stageInner"></div>
         </div>
       </div>
-      <ul class="rail" id="rail" aria-label="Featured items"></ul>
     </section>
 
-    <main id="shop">
-      <div class="section-head" style="margin-top:2rem">
-        <h2 class="section">All items</h2>
-      </div>
-      <div class="controls" role="search">
-        <label class="sr-only" for="q">Search items</label>
-        <input class="search" id="q" type="search" placeholder="Search items" autocomplete="off">
-        <label class="sr-only" for="sort">Sort items</label>
-        <select id="sort">
-          <option value="featured">Sort: Featured</option>
-          <option value="price-asc">Price: low to high</option>
-          <option value="price-desc">Price: high to low</option>
-          <option value="title">Name: A to Z</option>
-        </select>
-      </div>
-      <div class="controls">
-        <div class="segment" role="group" aria-label="Filter by condition" id="conditionFilter"></div>
-      </div>
-      <div class="controls">
-        <div class="segment" role="group" aria-label="Filter by where it was listed" id="platformFilter"></div>
-      </div>
-      <p class="count" id="count" aria-live="polite">Loading items...</p>
-      <ul class="grid" id="grid"><li class="empty">Loading items...</li></ul>
-      <div class="more-wrap">
-        <button class="chip-btn more" type="button" id="more" hidden>Show more items</button>
-      </div>
-    </main>
-
-    <section id="how" aria-labelledby="how-title" style="margin-top:3rem">
-      <h2 class="section" id="how-title">How ordering works</h2>
-      <ol class="steps" style="margin-top:1rem">
-        <li><div class="n">1</div><h3>Choose an item</h3><p>Check the condition, price and stock on the item.</p></li>
-        <li><div class="n">2</div><h3>Pick how to pay</h3><p>Pay by card with Stripe or with PayPal.</p></li>
-        <li><div class="n">3</div><h3>Finish securely</h3><p>You complete payment on the provider's secure page.</p></li>
-      </ol>
-    </section>
-
-    <section id="faq" aria-labelledby="faq-title" style="margin-top:3rem">
-      <h2 class="section" id="faq-title">Questions</h2>
-      <div id="faqList" style="margin-top:1rem"></div>
-    </section>
-  </div>
-
-  <footer>
     <div class="wrap">
-      <ul class="badges" aria-label="Store trust information">
-        <li class="badge">
-          <span class="ico" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
-          <span>Stripe checkout<small>Card payments</small></span>
-        </li>
-        <li class="badge">
-          <span class="ico" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9h4a2 2 0 0 1 0 4H9v3"/></svg></span>
-          <span>PayPal checkout<small>Pay with PayPal</small></span>
-        </li>
-        <li class="badge">
-          <span class="ico" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></span>
-          <span>Condition stated<small>On every item</small></span>
-        </li>
-        <li class="badge">
-          <span class="ico" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M3 7h18v12H3z"/><path d="M3 7l9-4 9 4"/></svg></span>
-          <span>Live stock<small>Shown on every item</small></span>
-        </li>
-        <li class="badge">
-          <span class="ico" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/></svg></span>
-          <span>Listed on eBay<small>And Facebook Marketplace</small></span>
-        </li>
-        <li class="badge" id="contactBadge">
-          <span class="ico" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/></svg></span>
-          <span>Contact us<small id="footContact"></small></span>
-        </li>
-      </ul>
-      <div class="foot-row">
-        <div>
-          <strong style="color:#fff" id="footName">Asaeg-o Store</strong>
-          <div class="copy" id="copyright">Used and new items.</div>
+      <!-- ===================== 2. STORY ===================== -->
+      <section class="story" aria-labelledby="story-title">
+        <article class="story-card">
+          <h2 id="story-title">Every item has a story</h2>
+          <p id="storyBody1">Each piece here is checked, described honestly and priced clearly. Take your time, compare, and reach out if you need a hand.</p>
+        </article>
+      </section>
+
+      <!-- ===================== 3. FEATURED ===================== -->
+      <section aria-labelledby="featured-title">
+        <div class="section-head">
+          <div>
+            <h2 class="section" id="featured-title">Featured items</h2>
+            <p>Scroll side to side to browse.</p>
+          </div>
+          <div class="arrows">
+            <button class="arrow" type="button" id="railPrev" aria-label="Scroll featured items left">&#8592;</button>
+            <button class="arrow" type="button" id="railNext" aria-label="Scroll featured items right">&#8594;</button>
+          </div>
         </div>
-        <div style="display:flex;gap:1.2rem;flex-wrap:wrap">
-          <a href="#shop">Shop</a>
-          <a href="#faq">Questions</a>
-          <a href="dashboard.html">Dashboard</a>
+        <ul class="rail" id="rail" aria-label="Featured items"></ul>
+      </section>
+
+      <!-- ===================== 4. SHOP ===================== -->
+      <section id="shop" aria-labelledby="shop-title">
+        <div class="section-head section-head-tight">
+          <h2 class="section" id="shop-title">All items</h2>
         </div>
+
+        <div class="controls" role="search">
+          <label class="sr-only" for="q">Search items</label>
+          <input class="search" id="q" type="search" placeholder="Search items" autocomplete="off">
+          <label class="sr-only" for="sort">Sort items</label>
+          <select id="sort">
+            <option value="featured">Sort: Featured</option>
+            <option value="price-asc">Price: low to high</option>
+            <option value="price-desc">Price: high to low</option>
+            <option value="title">Name: A to Z</option>
+          </select>
+        </div>
+        <div class="controls">
+          <div class="segment" role="group" aria-label="Filter by condition" id="conditionFilter"></div>
+        </div>
+        <div class="controls">
+          <div class="segment" role="group" aria-label="Filter by where it was listed" id="platformFilter"></div>
+        </div>
+
+        <p class="count" id="count" aria-live="polite">Loading items...</p>
+        <ul class="grid" id="grid"><li class="empty">Loading items...</li></ul>
+        <div class="more-row">
+          <button class="chip-btn more" type="button" id="more" hidden>Show more items</button>
+        </div>
+      </section>
+
+      <!-- ===================== 5. HOW IT WORKS ===================== -->
+      <section id="how" aria-labelledby="how-title">
+        <h2 class="section" id="how-title">How ordering works</h2>
+        <ol class="steps">
+          <li>
+            <div class="step-num">1</div>
+            <h3>Choose an item</h3>
+            <p>Check the condition, price and stock on the item.</p>
+          </li>
+          <li>
+            <div class="step-num">2</div>
+            <h3>Pick how to pay</h3>
+            <p>Pay by card with Stripe or with PayPal.</p>
+          </li>
+          <li>
+            <div class="step-num">3</div>
+            <h3>Finish securely</h3>
+            <p>You complete payment on the provider's secure page.</p>
+          </li>
+        </ol>
+      </section>
+
+      <!-- ===================== 6. QUESTIONS ===================== -->
+      <section id="faq" aria-labelledby="faq-title">
+        <h2 class="section" id="faq-title">Questions</h2>
+        <div class="faq-list" id="faqList"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ===================== FOOTER ===================== -->
+  <footer class="site-footer">
+    <div class="wrap foot-row">
+      <div>
+        <strong id="footName">Asaeg-o Store</strong>
+        <div class="copy" id="copyright">Used and new items.</div>
       </div>
+      <nav class="foot-nav" aria-label="Footer">
+        <a href="#shop">Shop</a>
+        <a href="#faq">Questions</a>
+      </nav>
     </div>
   </footer>
 
-  <!-- Checkout -->
+  <!-- ===================== CHECKOUT DIALOG ===================== -->
   <dialog id="checkout" aria-labelledby="checkoutTitle">
     <div class="pay">
-      <div class="pay-left">
+      <div class="pay-summary">
         <h2 id="checkoutTitle">Your order</h2>
         <div class="pay-item">
           <div class="thumb" id="sumThumb"></div>
@@ -444,14 +192,14 @@
           <div><span>Shipping</span><span id="sumShip">Confirmed by provider</span></div>
           <div class="total"><span>Total</span><span id="sumTotal"></span></div>
         </div>
-        <div class="detail">
-          <div><svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg><span id="sumStock"></span></div>
-          <div><svg class="i" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/></svg><span id="sumItemId"></span></div>
-          <div><svg class="i" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Card and PayPal details are entered only on the provider's site.</span></div>
+        <div class="pay-detail">
+          <span id="sumStock"></span>
+          <span id="sumItemId"></span>
         </div>
       </div>
-      <form method="dialog" class="pay-right" id="checkoutForm">
-        <button class="close" type="button" id="closeBtn" aria-label="Close">&times;</button>
+
+      <form method="dialog" class="pay-choice" id="checkoutForm">
+        <button class="close" type="button" id="closeBtn" aria-label="Close checkout">&times;</button>
         <h2>Choose how to pay</h2>
         <p class="lead">Select a method, then continue to its secure page.</p>
         <div class="methods" role="radiogroup" aria-labelledby="checkoutTitle" id="opts"></div>
@@ -460,19 +208,16 @@
           <button class="pay-go" type="button" id="continue">Continue</button>
           <button class="pay-back" type="button" id="cancel">Back to items</button>
         </div>
-        <div class="pay-secure">
-          <svg class="i" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          <span>Encrypted payment handled by the provider you choose</span>
-        </div>
+        <p class="pay-secure">Card and PayPal details are entered only on the provider's secure page.</p>
       </form>
     </div>
   </dialog>
 
-  <!-- Account: sign in or create an account -->
+  <!-- ===================== ACCOUNT DIALOG ===================== -->
   <dialog id="account" aria-labelledby="accountTitle">
     <div class="acct-box">
       <div id="signedOut">
-        <h2 id="accountTitle">Sign in or create an account</h2>
+        <h2 id="accountTitle">Sign in to your account</h2>
         <p class="lead" id="authLead">Sign in to keep track of your details.</p>
         <form id="authForm">
           <label for="authEmail">Email</label>
@@ -494,657 +239,40 @@
     </div>
   </dialog>
 
-  <script>
-    // Public Supabase values (safe to publish). Replace with your project's URL and anon key.
-    const SUPABASE_URL = 'https://YOUR-PROJECT.supabase.co';
-    const SUPABASE_ANON_KEY = 'YOUR-ANON-PUBLIC-KEY';
-    const SUPABASE_CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+  <!-- ===================== CUSTOMER SUPPORT WIDGET ===================== -->
+  <aside class="support" id="support" data-side="right" hidden aria-label="Customer support">
+    <div class="support-panel" id="supportPanel" role="dialog" aria-labelledby="supportTitle" hidden>
+      <header class="support-head">
+        <div>
+          <h2 id="supportTitle">Customer support</h2>
+          <p class="support-hours" id="supportHours" hidden></p>
+        </div>
+        <button class="support-close" id="supportClose" type="button" aria-label="Close support">&times;</button>
+      </header>
+      <p class="support-greeting" id="supportGreeting"></p>
+      <div class="support-channels" id="supportChannels"></div>
+      <button class="support-toggle" id="supportFormToggle" type="button" aria-expanded="false" aria-controls="supportForm" hidden>Send us a message</button>
+      <form class="support-form" id="supportForm" hidden>
+        <label for="supportName">Name</label>
+        <input id="supportName" name="name" required autocomplete="name" maxlength="120">
+        <label for="supportEmail">Email</label>
+        <input id="supportEmail" name="email" type="email" required autocomplete="email" maxlength="200">
+        <label for="supportMessage">Message</label>
+        <textarea id="supportMessage" name="message" required maxlength="1000"></textarea>
+        <div class="hp" aria-hidden="true">
+          <label for="supportWebsite">Leave this field empty</label>
+          <input id="supportWebsite" name="website" tabindex="-1" autocomplete="off">
+        </div>
+        <button class="support-send" id="supportSend" type="submit">Send message</button>
+        <p class="support-status" id="supportStatus" role="status"></p>
+      </form>
+    </div>
+    <button class="support-fab" id="supportFab" type="button" aria-expanded="false" aria-controls="supportPanel">
+      <svg class="support-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>
+      <span id="supportLabel">Help</span>
+    </button>
+  </aside>
 
-    const state = { store: {}, products: [], selected: null, condition: 'all', platform: 'all', authMode: 'signin' };
-    const $ = (id) => document.getElementById(id);
-    let client = null;
-
-    const money = (n) => new Intl.NumberFormat('en-US', { style: 'currency', currency: state.store.currency || 'USD' }).format(Number(n) || 0);
-    const platformLabel = (p) => (p === 'Facebook' ? 'Facebook Marketplace' : p) || 'Other';
-
-    function stockInfo(qty) {
-      if (!(qty > 0)) return { cls: 'out', text: 'Sold out', out: true };
-      if (qty === 1) return { cls: 'low', text: 'Last one left', out: false };
-      if (qty <= 3) return { cls: 'low', text: 'Only ' + qty + ' left', out: false };
-      return { cls: 'in', text: 'In stock', out: false };
-    }
-
-    function uniqueValues(key) {
-      return [...new Set(state.products.map((p) => p[key]).filter(Boolean))];
-    }
-
-    // ---------- Supabase ----------
-    function loadScript(src) {
-      return new Promise((resolve, reject) => {
-        const s = document.createElement('script');
-        s.src = src; s.async = true; s.onload = resolve; s.onerror = reject;
-        document.head.appendChild(s);
-      });
-    }
-
-    async function getClient() {
-      if (client) return client;
-      if (SUPABASE_URL.includes('YOUR-PROJECT')) return null;
-      if (!window.supabase) await loadScript(SUPABASE_CDN);
-      client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-      return client;
-    }
-
-    function mapRow(row) {
-      return {
-        id: row.sku, title: row.title, price: Number(row.price), quantity: row.quantity,
-        condition: row.condition, platform: row.platform, description: row.description,
-        image: row.image_url, sourceUrl: row.source_url, stripeLink: row.stripe_link
-      };
-    }
-
-    // Everything the store shows comes from Supabase. Nothing is read from GitHub.
-    async function loadStore() {
-      const c = await getClient();
-      if (!c) return null;
-      const [settings, products] = await Promise.all([
-        c.from('store_settings').select('settings').eq('id', 1).maybeSingle(),
-        c.from('products').select('*').eq('published', true).order('created_at', { ascending: false })
-      ]);
-      if (settings.error) throw settings.error;
-      if (products.error) throw products.error;
-      return {
-        store: (settings.data && settings.data.settings) || {},
-        products: products.data.map(mapRow)
-      };
-    }
-
-    // ---------- Rendering ----------
-    function buildFilters() {
-      const cond = $('conditionFilter');
-      const plat = $('platformFilter');
-      cond.replaceChildren();
-      plat.replaceChildren();
-      const makeChip = (label, value, group) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'chip-btn';
-        b.textContent = label;
-        b.setAttribute('aria-pressed', String(state[group] === value));
-        b.addEventListener('click', () => { state[group] = value; buildFilters(); render(); });
-        return b;
-      };
-      cond.appendChild(makeChip('All conditions', 'all', 'condition'));
-      uniqueValues('condition').forEach((c) => cond.appendChild(makeChip(c, c, 'condition')));
-      plat.appendChild(makeChip('All sources', 'all', 'platform'));
-      uniqueValues('platform').forEach((p) => plat.appendChild(makeChip(platformLabel(p), p, 'platform')));
-    }
-
-    function visibleProducts() {
-      const q = $('q').value.trim().toLowerCase();
-      let items = state.products.filter((p) =>
-        (state.condition === 'all' || p.condition === state.condition) &&
-        (state.platform === 'all' || p.platform === state.platform) &&
-        (!q || [p.title, p.description, p.id, p.condition].join(' ').toLowerCase().includes(q))
-      );
-      const sort = $('sort').value;
-      if (sort === 'price-asc') items = [...items].sort((a, b) => a.price - b.price);
-      if (sort === 'price-desc') items = [...items].sort((a, b) => b.price - a.price);
-      if (sort === 'title') items = [...items].sort((a, b) => a.title.localeCompare(b.title));
-      return [...items].sort((a, b) => (a.quantity > 0 === b.quantity > 0 ? 0 : a.quantity > 0 ? -1 : 1));
-    }
-
-    function buildCard(item) {
-      const li = document.createElement('li');
-      const card = document.createElement('article');
-      card.className = 'card';
-      const glare = document.createElement('span');
-      glare.className = 'glare';
-      glare.setAttribute('aria-hidden', 'true');
-      card.appendChild(glare);
-      attachTilt(card);
-
-      const media = document.createElement('div');
-      media.className = 'media';
-      if (item.image) {
-        const img = document.createElement('img');
-        img.src = item.image; img.alt = item.title; img.loading = 'lazy'; img.decoding = 'async'; img.width = 400; img.height = 300;
-        media.appendChild(img);
-      } else {
-        media.textContent = (item.title || '?').charAt(0).toUpperCase();
-        media.setAttribute('aria-hidden', 'true');
-      }
-      if (item.condition === 'New') {
-        const t = document.createElement('span'); t.className = 'tag'; t.textContent = 'New'; media.appendChild(t);
-      }
-      card.appendChild(media);
-
-      const body = document.createElement('div');
-      body.className = 'body';
-      const meta = document.createElement('div');
-      meta.className = 'meta';
-      meta.textContent = [item.condition, platformLabel(item.platform)].filter(Boolean).join(' | ');
-      const h3 = document.createElement('h3');
-      h3.className = 'title';
-      h3.textContent = item.title;
-      const price = document.createElement('div');
-      price.className = 'price';
-      price.textContent = money(item.price);
-      const stock = stockInfo(item.quantity);
-      const st = document.createElement('div');
-      st.className = 'stock ' + stock.cls;
-      st.textContent = stock.text;
-      body.append(meta, h3, price, st);
-
-      const actions = document.createElement('div');
-      actions.className = 'card-actions';
-      const buy = document.createElement('button');
-      buy.type = 'button';
-      buy.className = 'buy';
-      buy.textContent = stock.out ? 'Sold out' : 'Buy now';
-      buy.disabled = stock.out;
-      buy.setAttribute('aria-label', (stock.out ? 'Sold out: ' : 'Buy now: ') + item.title);
-      buy.addEventListener('click', () => openCheckout(item));
-      actions.appendChild(buy);
-      if (item.sourceUrl) {
-        const a = document.createElement('a');
-        a.href = item.sourceUrl; a.target = '_blank'; a.rel = 'noopener noreferrer';
-        a.className = 'view';
-        a.textContent = 'View original listing';
-        actions.appendChild(a);
-      }
-      body.appendChild(actions);
-      card.appendChild(body);
-      li.appendChild(card);
-      return li;
-    }
-
-    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const revealObserver = ('IntersectionObserver' in window && !reduceMotion)
-      ? new IntersectionObserver((entries) => {
-          entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); revealObserver.unobserve(e.target); } });
-        }, { rootMargin: '0px 0px -8% 0px', threshold: 0.05 })
-      : null;
-    function revealSoon(el) {
-      if (!revealObserver) { el.classList.add('in'); return; }
-      revealObserver.observe(el);
-    }
-
-    // ---------- 3D and motion (only for mouse users who did not ask for reduced motion) ----------
-    const canTilt = !!(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches) && !reduceMotion;
-
-    function attachTilt(card) {
-      if (!canTilt) return;
-      card.addEventListener('pointermove', (e) => {
-        const r = card.getBoundingClientRect();
-        const x = (e.clientX - r.left) / r.width;
-        const y = (e.clientY - r.top) / r.height;
-        card.style.setProperty('--ry', ((x - 0.5) * 14).toFixed(2) + 'deg');
-        card.style.setProperty('--rx', ((0.5 - y) * 12).toFixed(2) + 'deg');
-        card.style.setProperty('--gx', (x * 100).toFixed(1) + '%');
-        card.style.setProperty('--gy', (y * 100).toFixed(1) + '%');
-      });
-      card.addEventListener('pointerleave', () => {
-        card.style.setProperty('--rx', '0deg');
-        card.style.setProperty('--ry', '0deg');
-      });
-    }
-
-    // Hero showcase: up to three featured items floating in depth, each with a Buy button.
-    function renderStage() {
-      const stage = $('stage');
-      const inner = $('stageInner');
-      inner.replaceChildren();
-      const items = featuredItems().slice(0, 3);
-      stage.hidden = items.length === 0;
-      items.forEach((item, i) => {
-        const slab = document.createElement('div');
-        slab.className = 'slab s' + i;
-
-        const media = document.createElement('div');
-        media.className = 'slab-media';
-        if (item.image) {
-          const img = document.createElement('img');
-          img.src = item.image; img.alt = item.title; img.decoding = 'async';
-          media.appendChild(img);
-        } else {
-          media.textContent = (item.title || '?').charAt(0).toUpperCase();
-          media.setAttribute('aria-hidden', 'true');
-        }
-
-        const name = document.createElement('div');
-        name.className = 'slab-name';
-        name.textContent = item.title;
-
-        const stock = stockInfo(item.quantity);
-        const st = document.createElement('div');
-        st.className = 'stock ' + stock.cls;
-        st.textContent = stock.text;
-
-        const row = document.createElement('div');
-        row.className = 'slab-row';
-        const price = document.createElement('span');
-        price.className = 'price';
-        price.textContent = money(item.price);
-        const buy = document.createElement('button');
-        buy.type = 'button';
-        buy.className = 'buy slab-buy';
-        buy.textContent = stock.out ? 'Sold out' : 'Buy now';
-        buy.disabled = stock.out;
-        buy.setAttribute('aria-label', (stock.out ? 'Sold out: ' : 'Buy now: ') + item.title);
-        buy.addEventListener('click', () => openCheckout(item));
-        row.append(price, buy);
-
-        slab.append(media, name, st, row);
-        inner.appendChild(slab);
-      });
-    }
-
-    // Depth across the whole page: tilt for panels and sections that rise as you scroll.
-    function setupDepth() {
-      if (reduceMotion) return;
-      if (canTilt) {
-        document.querySelectorAll('.badge, .story-card, .steps li').forEach((el) => {
-          el.classList.add('tilt');
-          attachTilt(el);
-        });
-      }
-      if (!('IntersectionObserver' in window)) return;
-      const sectionObs = new IntersectionObserver((entries) => {
-        entries.forEach((e) => {
-          if (e.isIntersecting) { e.target.classList.add('in'); sectionObs.unobserve(e.target); }
-        });
-      }, { rootMargin: '0px 0px -10% 0px', threshold: 0.08 });
-      document.querySelectorAll('.story, [aria-labelledby="featured-title"], #shop, #how, #faq').forEach((el) => {
-        el.classList.add('sec-in');
-        sectionObs.observe(el);
-      });
-    }
-
-    // The showcase follows the pointer across the hero, adding depth.
-    function setupStageParallax() {
-      if (!canTilt) return;
-      const hero = $('top');
-      const inner = $('stageInner');
-      hero.addEventListener('pointermove', (e) => {
-        const r = hero.getBoundingClientRect();
-        inner.style.setProperty('--px', ((e.clientX - r.left) / r.width - 0.5).toFixed(3));
-        inner.style.setProperty('--py', ((e.clientY - r.top) / r.height - 0.5).toFixed(3));
-      });
-      hero.addEventListener('pointerleave', () => {
-        inner.style.setProperty('--px', '0');
-        inner.style.setProperty('--py', '0');
-      });
-    }
-
-    // Items are drawn in small batches so the page stays light.
-    const PAGE_SIZE = 24;
-    let current = [];
-    let shown = 0;
-
-    function updateCount() {
-      const total = current.length;
-      $('count').textContent = total === 0
-        ? 'No items to show'
-        : 'Showing ' + shown + ' of ' + total + (total === 1 ? ' item' : ' items');
-      $('more').hidden = shown >= total;
-    }
-
-    function appendBatch() {
-      const grid = $('grid');
-      const end = Math.min(shown + PAGE_SIZE, current.length);
-      for (let i = shown; i < end; i++) {
-        const li = buildCard(current[i]);
-        li.classList.add('reveal');
-        li.style.transitionDelay = Math.min((i - shown) * 40, 320) + 'ms';
-        grid.appendChild(li);
-        revealSoon(li);
-      }
-      shown = end;
-      updateCount();
-    }
-
-    function render() {
-      current = visibleProducts();
-      shown = 0;
-      const grid = $('grid');
-      grid.replaceChildren();
-      if (!current.length) {
-        const empty = document.createElement('li');
-        empty.className = 'empty';
-        empty.textContent = 'No items match these filters.';
-        grid.appendChild(empty);
-        updateCount();
-        return;
-      }
-      appendBatch();
-    }
-
-    function setupLoadMore() {
-      const more = $('more');
-      more.addEventListener('click', appendBatch);
-      if (!('IntersectionObserver' in window)) return;
-      const sentinel = document.createElement('div');
-      sentinel.setAttribute('aria-hidden', 'true');
-      more.after(sentinel);
-      new IntersectionObserver((entries) => {
-        if (entries.some((e) => e.isIntersecting) && shown < current.length) appendBatch();
-      }, { rootMargin: '400px 0px' }).observe(sentinel);
-    }
-
-    function featuredItems() {
-      const ids = Array.isArray(state.store.featured) ? state.store.featured : [];
-      const picked = ids.length
-        ? ids.map((id) => state.products.find((p) => p.id === id)).filter(Boolean)
-        : state.products.filter((p) => p.quantity > 0);
-      return picked.slice(0, 8);
-    }
-
-    function renderRail() {
-      const rail = $('rail');
-      rail.replaceChildren();
-      const items = featuredItems();
-      if (!items.length) {
-        const empty = document.createElement('li');
-        empty.className = 'empty';
-        empty.textContent = 'Featured items will appear here.';
-        rail.appendChild(empty);
-        return;
-      }
-      items.forEach((item) => rail.appendChild(buildCard(item)));
-    }
-
-    function setupRailArrows() {
-      const rail = $('rail');
-      const step = () => Math.min(rail.clientWidth * 0.8, 340);
-      $('railPrev').addEventListener('click', () => rail.scrollBy({ left: -step(), behavior: 'smooth' }));
-      $('railNext').addEventListener('click', () => rail.scrollBy({ left: step(), behavior: 'smooth' }));
-    }
-
-    // ---------- Checkout ----------
-    function paypalUrl(item) {
-      const params = new URLSearchParams({
-        cmd: '_xclick',
-        business: state.store.paypalBusiness,
-        item_name: item.title,
-        item_number: item.id,
-        amount: Number(item.price).toFixed(2),
-        currency_code: state.store.currency || 'USD'
-      });
-      return 'https://www.paypal.com/cgi-bin/webscr?' + params.toString();
-    }
-
-    function openCheckout(item) {
-      state.selected = item;
-      const stripeOk = Boolean(item.stripeLink);
-      const paypalOk = Boolean(state.store.paypalBusiness);
-
-      const thumb = $('sumThumb');
-      thumb.replaceChildren();
-      if (item.image) {
-        const img = document.createElement('img'); img.src = item.image; img.alt = ''; thumb.appendChild(img);
-      } else {
-        thumb.textContent = (item.title || '?').charAt(0).toUpperCase();
-      }
-      $('sumName').textContent = item.title;
-      $('sumMeta').textContent = [item.condition, platformLabel(item.platform)].filter(Boolean).join(' | ');
-      $('sumPrice').textContent = money(item.price);
-      $('sumTotal').textContent = money(item.price);
-      $('sumStock').textContent = stockInfo(item.quantity).text;
-      $('sumItemId').textContent = 'Item ID: ' + item.id;
-      $('sumShip').textContent = state.store.shippingPolicy ? 'See shipping policy' : 'Confirmed by provider';
-
-      const opts = $('opts');
-      opts.replaceChildren();
-      const options = [
-        { value: 'stripe', title: 'Card via Stripe', desc: 'Visa, Mastercard, American Express and other cards supported by Stripe.', ok: stripeOk, off: 'Not set up for this item yet' },
-        { value: 'paypal', title: 'PayPal', desc: 'Pay from your PayPal balance or a linked card or bank account.', ok: paypalOk, off: 'PayPal is not set up yet' }
-      ];
-      const first = options.find((o) => o.ok);
-      options.forEach((o) => {
-        const label = document.createElement('label');
-        label.className = 'method' + (o.ok ? '' : ' off');
-        const input = document.createElement('input');
-        input.type = 'radio';
-        input.name = 'pay';
-        input.value = o.value;
-        input.disabled = !o.ok;
-        input.checked = Boolean(first && first.value === o.value);
-        input.addEventListener('change', updateNext);
-        const mt = document.createElement('span'); mt.className = 'mt'; mt.textContent = o.title;
-        const md = document.createElement('span'); md.className = 'md'; md.textContent = o.ok ? o.desc : o.off;
-        label.append(input, mt, md);
-        opts.appendChild(label);
-      });
-      $('continue').disabled = !first;
-      updateNext();
-      $('checkout').showModal();
-    }
-
-    function updateNext() {
-      const choice = document.querySelector('input[name="pay"]:checked');
-      const note = $('nextNote');
-      note.replaceChildren();
-      if (!choice) return;
-      const strong = document.createElement('strong');
-      strong.textContent = 'Next: ';
-      note.appendChild(strong);
-      note.appendChild(document.createTextNode(choice.value === 'stripe'
-        ? 'You will enter your card on Stripe\'s secure page, then return here.'
-        : 'You will log in to PayPal or pay as a guest on PayPal\'s secure page.'));
-    }
-
-    $('continue').addEventListener('click', () => {
-      const choice = document.querySelector('input[name="pay"]:checked');
-      if (!choice || !state.selected) return;
-      window.location.href = choice.value === 'stripe' ? state.selected.stripeLink : paypalUrl(state.selected);
-    });
-    $('cancel').addEventListener('click', () => $('checkout').close());
-    $('closeBtn').addEventListener('click', () => $('checkout').close());
-
-    // ---------- Customer accounts ----------
-    function showAuthMode(mode) {
-      state.authMode = mode;
-      const create = mode === 'create';
-      $('accountTitle').textContent = create ? 'Create your account' : 'Sign in to your account';
-      $('authLead').textContent = create ? 'Use an email and a password of at least 8 characters.' : 'Sign in to keep track of your details.';
-      $('authSubmit').textContent = create ? 'Create account' : 'Sign in';
-      $('authPassword').autocomplete = create ? 'new-password' : 'current-password';
-      $('authToggle').textContent = create ? 'Already have an account? Sign in' : 'New here? Create an account';
-      $('authMsg').textContent = '';
-      $('authMsg').classList.remove('err');
-    }
-
-    async function openAccount() {
-      const c = await getClient().catch(() => null);
-      if (!c) {
-        $('acctBtn').textContent = 'Setup needed';
-        return;
-      }
-      const { data } = await c.auth.getSession();
-      const signed = data.session && data.session.user;
-      $('signedOut').hidden = Boolean(signed);
-      $('signedIn').hidden = !signed;
-      if (signed) $('whoEmail').textContent = 'Signed in as ' + signed.email;
-      else showAuthMode('signin');
-      $('account').showModal();
-    }
-
-    async function setupAccount() {
-      const c = await getClient().catch(() => null);
-      if (!c) return;
-      const { data } = await c.auth.getSession();
-      if (data.session) $('acctBtn').textContent = 'My account';
-      c.auth.onAuthStateChange((_event, session) => {
-        $('acctBtn').textContent = session ? 'My account' : 'Sign in';
-      });
-    }
-
-    $('acctBtn').addEventListener('click', openAccount);
-    $('authToggle').addEventListener('click', () => showAuthMode(state.authMode === 'create' ? 'signin' : 'create'));
-    $('authClose').addEventListener('click', () => $('account').close());
-    $('signedInClose').addEventListener('click', () => $('account').close());
-
-    $('authForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const c = await getClient();
-      if (!c) return;
-      const email = $('authEmail').value.trim();
-      const password = $('authPassword').value;
-      const msg = $('authMsg');
-      msg.classList.remove('err');
-      msg.textContent = state.authMode === 'create' ? 'Creating your account...' : 'Signing in...';
-      $('authSubmit').disabled = true;
-      try {
-        if (state.authMode === 'create') {
-          const { data, error } = await c.auth.signUp({ email, password, options: { emailRedirectTo: location.href } });
-          if (error) throw error;
-          msg.textContent = data.session
-            ? 'Your account is ready.'
-            : 'Check your email to confirm your account, then sign in.';
-          if (data.session) setTimeout(() => $('account').close(), 900);
-        } else {
-          const { error } = await c.auth.signInWithPassword({ email, password });
-          if (error) throw error;
-          $('account').close();
-        }
-      } catch (err) {
-        msg.classList.add('err');
-        msg.textContent = (err && err.message) ? err.message : 'Something went wrong. Please try again.';
-      } finally {
-        $('authPassword').value = '';
-        $('authSubmit').disabled = false;
-      }
-    });
-
-    $('signOut').addEventListener('click', async () => {
-      const c = await getClient();
-      if (c) await c.auth.signOut();
-      $('account').close();
-    });
-
-    // ---------- Text, SEO and FAQ ----------
-    let searchTimer = null;
-    $('q').addEventListener('input', () => {
-      clearTimeout(searchTimer);
-      searchTimer = setTimeout(render, 150);
-    });
-    $('sort').addEventListener('input', render);
-
-    function renderFaq() {
-      const s = state.store;
-      const items = [
-        ['How do I pay?', 'Choose Stripe for a card or PayPal. You finish on that provider\'s secure page.'],
-        ['Is my payment information safe?', 'Yes. Card and PayPal details are entered only on Stripe or PayPal, never on this site.'],
-        ['Where do the items come from?', 'They are listed on eBay and Facebook Marketplace, and shown here with their condition and price.'],
-        ['What is the shipping policy?', s.shippingPolicy],
-        ['What is the return policy?', s.returnPolicy]
-      ].filter((f) => f[1]);
-      const list = $('faqList');
-      list.replaceChildren();
-      items.forEach(([q, a]) => {
-        const d = document.createElement('details');
-        const sm = document.createElement('summary'); sm.textContent = q;
-        const p = document.createElement('p'); p.textContent = a;
-        d.append(sm, p);
-        list.appendChild(d);
-      });
-    }
-
-    function renderStoreText() {
-      const s = state.store;
-      const set = (id, v) => { if (v) $(id).textContent = v; };
-      set('heroTitle', s.heroTitle);
-      set('heroLead', s.heroLead);
-      set('heroEyebrow', s.heroEyebrow);
-      set('storyBody1', s.storyBody1);
-      set('footName', s.name);
-      set('shipNote', s.shippingPolicy);
-      if (s.contactEmail) {
-        $('footContact').textContent = s.contactEmail;
-      } else {
-        $('contactBadge').remove();
-      }
-      $('copyright').textContent = '\u00A9 ' + new Date().getFullYear() + ' ' + (s.name || 'Asaeg-o Store') + '. Used and new items.';
-      if (s.name) document.title = s.name + ' | Used and new items';
-    }
-
-    function injectJsonLd() {
-      const s = state.store;
-      const siteUrl = s.siteUrl || location.href;
-      const data = {
-        '@context': 'https://schema.org',
-        '@graph': [
-          { '@type': 'Organization', name: s.name || 'Asaeg-o Store', url: siteUrl, description: s.description || undefined, email: s.contactEmail || undefined },
-          { '@type': 'WebSite', name: s.name || 'Asaeg-o Store', url: siteUrl },
-          { '@type': 'BreadcrumbList', itemListElement: [
-              { '@type': 'ListItem', position: 1, name: 'Home', item: siteUrl },
-              { '@type': 'ListItem', position: 2, name: 'Shop', item: siteUrl + '#shop' }
-            ] },
-          { '@type': 'ItemList', name: (s.name || 'Asaeg-o Store') + ' items', numberOfItems: state.products.length,
-            itemListElement: state.products.map((p, i) => ({
-              '@type': 'ListItem', position: i + 1,
-              item: {
-                '@type': 'Product', name: p.title, description: p.description || undefined, sku: p.id,
-                image: p.image || undefined,
-                brand: p.platform ? { '@type': 'Brand', name: platformLabel(p.platform) } : undefined,
-                offers: {
-                  '@type': 'Offer', price: Number(p.price).toFixed(2), priceCurrency: s.currency || 'USD',
-                  availability: p.quantity > 0 ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut',
-                  itemCondition: p.condition === 'New' ? 'https://schema.org/NewCondition' : 'https://schema.org/UsedCondition',
-                  url: siteUrl + '#shop'
-                }
-              }
-            })) }
-        ]
-      };
-      const el = document.createElement('script');
-      el.type = 'application/ld+json';
-      el.textContent = JSON.stringify(data);
-      document.head.appendChild(el);
-    }
-
-    function showMessage(text) {
-      const grid = $('grid');
-      grid.replaceChildren();
-      const li = document.createElement('li');
-      li.className = 'empty';
-      li.textContent = text;
-      grid.appendChild(li);
-      $('count').textContent = '';
-    }
-
-    // ---------- Start ----------
-    async function init() {
-      try {
-        const loaded = await loadStore();
-        if (!loaded) {
-          showMessage('The store is being set up. Please check back soon.');
-          renderFaq();
-          return;
-        }
-        state.store = loaded.store;
-        state.products = loaded.products;
-        renderStoreText();
-        buildFilters();
-        renderFaq();
-        renderRail();
-        setupRailArrows();
-        setupLoadMore();
-        injectJsonLd();
-        render();
-        renderStage();
-        setupStageParallax();
-        setupDepth();
-        setupAccount();
-      } catch (err) {
-        showMessage('Items could not be loaded. Please refresh the page.');
-      }
-    }
-    init();
-  </script>
-  <noscript>
-    <p style="padding:1rem;text-align:center">This store needs JavaScript to show items.</p>
-  </noscript>
+  <noscript><p class="noscript">This store needs JavaScript to show items.</p></noscript>
 </body>
 </html>

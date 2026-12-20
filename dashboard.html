@@ -1,56 +1,84 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <!-- =====================================================================
+       dashboard.html: the admin sign-in and store manager
+       Structure
+         <header>            title and sign-out
+         <main>
+           A. Sign-in        shown when no admin is signed in
+           B. Admin tools    shown to admins only
+              B1. Store settings
+              B2. Customer support settings
+              B3. Support messages
+              B4. Items (add, edit, delete)
+       Scripts: config.js (Supabase values), dashboard.js (behaviour)
+       ===================================================================== -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
   <title>Store Dashboard | Asaeg-o</title>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="assets/js/config.js" defer></script>
+  <script src="assets/js/dashboard.js" defer></script>
   <style>
-    :root { --navy:#0b1f3a; --navy-deep:#061229; --blue:#1d4f91; --blue-mid:#2563eb; --cyan:#67e8f9; --ink:#0f172a; --ink-soft:#475569; --paper:#f5f8fd; --line:#dbe6f5; --bad:#991b1b; }
+    /* ---- 1. Tokens ---- */
+    :root {
+      --navy: #0b1f3a; --blue: #1d4f91; --blue-mid: #2563eb; --cyan: #67e8f9;
+      --ink: #0f172a; --ink-soft: #475569; --paper: #f5f8fd; --line: #dbe6f5;
+      --bad: #991b1b; --good: #166534;
+    }
+    /* ---- 2. Base ---- */
     * { box-sizing: border-box; }
-    body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--paper); min-height:100vh; }
-    header { background: var(--navy); color:#fff; padding: 1rem 1.25rem; display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap; }
-    header h1 { font-size: 1.15rem; margin:0; font-weight:900; }
-    header h1 span { color: var(--cyan); }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--paper); min-height: 100vh; }
+    [hidden], .hidden { display: none !important; }
+    /* ---- 3. Header ---- */
+    .top { background: var(--navy); color: #fff; padding: 1rem 1.25rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+    .top h1 { font-size: 1.15rem; margin: 0; font-weight: 900; }
+    .top h1 span { color: var(--cyan); }
+    .top a { color: #dbeafe; }
     main { max-width: 1100px; margin: 1.5rem auto; padding: 0 1.25rem 3rem; }
-    .card { background:#fff; border:1px solid var(--line); border-radius:16px; padding:1.4rem; box-shadow: 0 8px 24px rgba(15,23,42,.06); margin-bottom: 1.25rem; }
+    /* ---- 4. Cards and forms ---- */
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 1.4rem; box-shadow: 0 8px 24px rgba(15, 23, 42, .06); margin-bottom: 1.25rem; }
     .card h2 { font-size: 1.15rem; margin: 0 0 .9rem; }
-    label { display:block; font-weight:700; font-size:.9rem; margin: .7rem 0 .25rem; }
-    input, select, textarea { width:100%; font: inherit; color: var(--ink); padding:.6rem .8rem; border-radius:10px; border:1px solid var(--line); background:#fff; }
-    textarea { min-height: 70px; }
-    .grid2 { display:grid; grid-template-columns: 1fr 1fr; gap:.8rem; }
-    @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
-    button { font: inherit; font-weight:800; color:#fff; cursor:pointer; padding:.65rem 1.1rem; border-radius:10px; margin-top:.8rem; border:0; background: linear-gradient(90deg, var(--blue), var(--blue-mid)); }
-    button.ghost { background:#fff; color: var(--ink); border:1px solid var(--line); }
-    button.danger { background: #b91c1c; }
-    button:disabled { background:#cbd5e1; color:#334155; cursor:not-allowed; }
-    .row { display:flex; gap:.6rem; flex-wrap:wrap; align-items:center; }
-    table { width:100%; border-collapse: collapse; margin-top: .8rem; font-size:.94rem; }
-    th, td { text-align:left; padding:.55rem .5rem; border-bottom:1px solid var(--line); }
-    th { font-size:.78rem; text-transform:uppercase; letter-spacing:.06em; color: var(--ink-soft); }
-    .msg { margin:.6rem 0; font-weight:700; color: var(--blue-mid); min-height:1.2em; }
-    .msg.err { color: var(--bad); }
-    .hidden { display:none !important; }
     .login { max-width: 420px; margin: 4rem auto; }
-    .thumb { width: 56px; height: 42px; object-fit: cover; border-radius: 8px; background: #e0ecff; display:block; }
+    label { display: block; font-weight: 700; font-size: .9rem; margin: .7rem 0 .25rem; }
+    input, select, textarea { width: 100%; font: inherit; color: var(--ink); padding: .6rem .8rem; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
+    textarea { min-height: 70px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+    @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
+    button { font: inherit; font-weight: 800; color: #fff; cursor: pointer; padding: .65rem 1.1rem; border-radius: 10px; margin-top: .8rem; border: 0; background: linear-gradient(90deg, var(--blue), var(--blue-mid)); }
+    button.ghost { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+    button.danger { background: #b91c1c; }
+    button:disabled { background: #cbd5e1; color: #334155; cursor: not-allowed; }
+    .row { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
+    .msg { margin: .6rem 0; font-weight: 700; color: var(--blue-mid); min-height: 1.2em; }
+    .msg.err { color: var(--bad); }
     .hint { color: var(--ink-soft); font-size: .86rem; margin-top: .3rem; }
-    a.link { color: var(--blue-mid); }
+    /* ---- 5. Tables ---- */
+    table { width: 100%; border-collapse: collapse; margin-top: .8rem; font-size: .94rem; }
+    th, td { text-align: left; padding: .55rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-soft); }
+    .thumb { width: 56px; height: 42px; object-fit: cover; border-radius: 8px; background: #e0ecff; display: block; }
+    .pill { display: inline-block; padding: .15rem .55rem; border-radius: 999px; font-size: .78rem; font-weight: 800; }
+    .pill.on { background: #dcfce7; color: var(--good); }
+    .pill.off { background: #e2e8f0; color: var(--ink-soft); }
+    .msg-text { white-space: pre-wrap; max-width: 360px; }
   </style>
 </head>
 <body>
-  <header>
+  <header class="top">
     <h1>Asaeg-o <span>Dashboard</span></h1>
     <div class="row">
-      <a class="link" href="index.html" style="color:#dbeafe">View store</a>
-      <button class="ghost hidden" type="button" id="logout" style="margin:0;color:var(--ink)">Sign out</button>
+      <a href="index.html">View store</a>
+      <button class="ghost hidden" type="button" id="logout" style="margin: 0; color: var(--ink);">Sign out</button>
     </div>
   </header>
 
   <main>
-    <!-- Admin sign-in -->
-    <section id="loginView" class="card login hidden">
-      <h2>Admin sign in</h2>
+    <!-- ===================== A. SIGN-IN ===================== -->
+    <section id="loginView" class="card login hidden" aria-labelledby="loginTitle">
+      <h2 id="loginTitle">Admin sign in</h2>
       <form id="loginForm">
         <label for="email">Admin email</label>
         <input id="email" type="email" required autocomplete="username">
@@ -62,17 +90,19 @@
       <p class="hint">Only accounts listed as admins can open this page.</p>
     </section>
 
-    <!-- Admin tools -->
+    <!-- ===================== B. ADMIN TOOLS ===================== -->
     <div id="adminView" class="hidden">
-      <section class="card">
-        <h2>Store settings</h2>
+
+      <!-- B1. Store settings -->
+      <section class="card" aria-labelledby="settingsTitle">
+        <h2 id="settingsTitle">Store settings</h2>
         <form id="settingsForm">
           <div class="grid2">
             <div><label for="s_name">Store name</label><input id="s_name"></div>
             <div><label for="s_siteUrl">Site address</label><input id="s_siteUrl" type="url" placeholder="https://your-site/"></div>
             <div><label for="s_currency">Currency</label><input id="s_currency" maxlength="3" placeholder="USD"></div>
             <div><label for="s_contactEmail">Contact email (shown in footer)</label><input id="s_contactEmail" type="email"></div>
-            <div><label for="s_paypal">PayPal business email</label><input id="s_paypal" type="email"></div>
+            <div><label for="s_paypalBusiness">PayPal business email</label><input id="s_paypalBusiness" type="email"></div>
             <div><label for="s_featured">Featured item SKUs</label><input id="s_featured" placeholder="AS-001, AS-002"></div>
           </div>
           <label for="s_description">Store description (for search engines)</label>
@@ -89,12 +119,45 @@
             <div><label for="s_shippingPolicy">Shipping policy</label><textarea id="s_shippingPolicy"></textarea></div>
             <div><label for="s_returnPolicy">Return policy</label><textarea id="s_returnPolicy"></textarea></div>
           </div>
+
+          <!-- B2. Customer support settings (saved with the store settings) -->
+          <h3 style="margin: 1.4rem 0 0; font-size: 1rem;">Customer support widget</h3>
+          <div class="grid2">
+            <div><label for="sp_enabled">Show support widget</label>
+              <select id="sp_enabled"><option value="true">Yes</option><option value="false">No</option></select></div>
+            <div><label for="sp_side">Corner</label>
+              <select id="sp_side"><option value="right">Bottom right</option><option value="left">Bottom left</option></select></div>
+            <div><label for="sp_label">Button label</label><input id="sp_label" maxlength="20" placeholder="Help"></div>
+            <div><label for="sp_hours">Support hours</label><input id="sp_hours" placeholder="Mon to Fri, 9am to 5pm"></div>
+            <div><label for="sp_email">Support email</label><input id="sp_email" type="email"></div>
+            <div><label for="sp_phone">Support phone</label><input id="sp_phone" type="tel"></div>
+            <div><label for="sp_whatsapp">WhatsApp number (with country code)</label><input id="sp_whatsapp" placeholder="15551234567"></div>
+            <div><label for="sp_showForm">Show message form</label>
+              <select id="sp_showForm"><option value="true">Yes</option><option value="false">No</option></select></div>
+          </div>
+          <label for="sp_greeting">Greeting</label>
+          <textarea id="sp_greeting"></textarea>
+
           <button type="submit" id="settingsSave">Save settings</button>
           <div class="msg" id="settingsMsg" role="status"></div>
         </form>
       </section>
 
-      <section class="card">
+      <!-- B3. Support messages -->
+      <section class="card" aria-labelledby="inboxTitle">
+        <div class="row" style="justify-content: space-between;">
+          <h2 id="inboxTitle" style="margin: 0;">Support messages</h2>
+          <button class="ghost" type="button" id="msgsRefresh">Refresh</button>
+        </div>
+        <div class="msg" id="msgsMsg" role="status"></div>
+        <table>
+          <thead><tr><th>Date</th><th>From</th><th>Message</th><th>Status</th><th></th></tr></thead>
+          <tbody id="messages"></tbody>
+        </table>
+      </section>
+
+      <!-- B4. Items -->
+      <section class="card" aria-labelledby="formTitle">
         <h2 id="formTitle">Add an item</h2>
         <form id="productForm">
           <input type="hidden" id="editId">
@@ -124,8 +187,8 @@
         </form>
       </section>
 
-      <section class="card">
-        <h2>Items</h2>
+      <section class="card" aria-labelledby="itemsTitle">
+        <h2 id="itemsTitle">Items</h2>
         <table>
           <thead><tr><th></th><th>SKU</th><th>Title</th><th>Price</th><th>Qty</th><th>On store</th><th></th></tr></thead>
           <tbody id="rows"></tbody>
@@ -133,192 +196,5 @@
       </section>
     </div>
   </main>
-
-  <script>
-    // Public Supabase values (safe to publish). Replace with your project's URL and anon key.
-    const SUPABASE_URL = 'https://YOUR-PROJECT.supabase.co';
-    const SUPABASE_ANON_KEY = 'YOUR-ANON-PUBLIC-KEY';
-    const BUCKET = 'product-images';
-
-    const $ = (id) => document.getElementById(id);
-    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-    function show(view) {
-      $('loginView').classList.toggle('hidden', view !== 'login');
-      $('adminView').classList.toggle('hidden', view !== 'admin');
-      $('logout').classList.toggle('hidden', view !== 'admin');
-    }
-
-    async function isAdmin(user) {
-      const { data, error } = await sb.from('admins').select('user_id').eq('user_id', user.id).maybeSingle();
-      return !error && !!data;
-    }
-
-    async function enterIfAdmin() {
-      const { data } = await sb.auth.getSession();
-      if (data.session && await isAdmin(data.session.user)) {
-        show('admin');
-        await Promise.all([loadSettings(), loadRows()]);
-      } else {
-        if (data.session) await sb.auth.signOut();
-        show('login');
-      }
-    }
-
-    // ---------- Sign in ----------
-    $('loginForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      $('loginBtn').disabled = true;
-      $('loginMsg').classList.remove('err');
-      $('loginMsg').textContent = 'Signing in...';
-      const { data, error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
-      $('password').value = '';
-      $('loginBtn').disabled = false;
-      if (error || !data.user || !(await isAdmin(data.user))) {
-        await sb.auth.signOut();
-        $('loginMsg').classList.add('err');
-        $('loginMsg').textContent = 'Sign-in failed, or this account is not an admin.';
-        return;
-      }
-      $('loginMsg').textContent = '';
-      enterIfAdmin();
-    });
-    $('logout').addEventListener('click', async () => { await sb.auth.signOut(); show('login'); });
-
-    // ---------- Store settings ----------
-    const SETTING_FIELDS = ['name','siteUrl','currency','contactEmail','paypalBusiness','description','heroEyebrow','heroTitle','heroLead','storyBody1','shippingPolicy','returnPolicy'];
-
-    async function loadSettings() {
-      const { data, error } = await sb.from('store_settings').select('settings').eq('id', 1).maybeSingle();
-      if (error) { $('settingsMsg').textContent = 'Could not load settings: ' + error.message; return; }
-      const s = (data && data.settings) || {};
-      SETTING_FIELDS.forEach((k) => { const el = $('s_' + k); if (el) el.value = s[k] || ''; });
-      $('s_featured').value = Array.isArray(s.featured) ? s.featured.join(', ') : '';
-    }
-
-    $('settingsForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const settings = {};
-      SETTING_FIELDS.forEach((k) => { settings[k] = $('s_' + k).value.trim(); });
-      settings.featured = $('s_featured').value.split(',').map((s) => s.trim()).filter(Boolean);
-      $('settingsSave').disabled = true;
-      const { error } = await sb.from('store_settings').upsert({ id: 1, settings, updated_at: new Date().toISOString() });
-      $('settingsSave').disabled = false;
-      $('settingsMsg').classList.toggle('err', Boolean(error));
-      $('settingsMsg').textContent = error ? 'Save failed: ' + error.message : 'Settings saved. The store updates on the next visit.';
-    });
-
-    // ---------- Items ----------
-    function payload(imageUrl) {
-      return {
-        sku: $('sku').value.trim(),
-        title: $('title').value.trim(),
-        price: Number($('price').value),
-        quantity: Number($('quantity').value),
-        condition: $('condition').value,
-        platform: $('platform').value,
-        description: $('description').value.trim(),
-        image_url: imageUrl || null,
-        source_url: $('source_url').value.trim() || null,
-        stripe_link: $('stripe_link').value.trim() || null,
-        published: $('published').value === 'true',
-        updated_at: new Date().toISOString()
-      };
-    }
-
-    function resetForm() {
-      $('productForm').reset();
-      $('editId').value = '';
-      $('formTitle').textContent = 'Add an item';
-      $('saveBtn').textContent = 'Add item';
-      $('formMsg').textContent = '';
-      $('formMsg').classList.remove('err');
-    }
-    $('resetBtn').addEventListener('click', resetForm);
-
-    async function uploadPhoto() {
-      const file = $('imageFile').files[0];
-      if (!file) return $('image_url').value.trim() || null;
-      const safeName = $('sku').value.trim().replace(/[^a-z0-9-_]/gi, '-') || 'item';
-      const path = safeName + '-' + Date.now() + '.' + (file.name.split('.').pop() || 'jpg').toLowerCase();
-      const { error } = await sb.storage.from(BUCKET).upload(path, file, { cacheControl: '3600', upsert: false });
-      if (error) throw error;
-      return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
-    }
-
-    $('productForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const id = $('editId').value;
-      $('saveBtn').disabled = true;
-      $('formMsg').classList.remove('err');
-      $('formMsg').textContent = 'Saving...';
-      try {
-        const imageUrl = await uploadPhoto();
-        const result = id
-          ? await sb.from('products').update(payload(imageUrl)).eq('id', id)
-          : await sb.from('products').insert(payload(imageUrl));
-        if (result.error) throw result.error;
-        $('formMsg').textContent = id ? 'Item updated.' : 'Item added.';
-        resetForm();
-        loadRows();
-      } catch (err) {
-        $('formMsg').classList.add('err');
-        $('formMsg').textContent = 'Error: ' + err.message;
-      } finally {
-        $('saveBtn').disabled = false;
-      }
-    });
-
-    async function loadRows() {
-      const { data, error } = await sb.from('products').select('*').order('created_at', { ascending: false });
-      const tbody = $('rows');
-      tbody.replaceChildren();
-      if (error) { $('formMsg').textContent = 'Could not load items: ' + error.message; return; }
-      data.forEach((row) => {
-        const tr = document.createElement('tr');
-        const pic = document.createElement('td');
-        if (row.image_url) {
-          const img = document.createElement('img'); img.className = 'thumb'; img.src = row.image_url; img.alt = '';
-          pic.appendChild(img);
-        }
-        tr.appendChild(pic);
-        [row.sku, row.title, '$' + Number(row.price).toFixed(2), row.quantity, row.published ? 'Yes' : 'No'].forEach((v) => {
-          const td = document.createElement('td'); td.textContent = v; tr.appendChild(td);
-        });
-        const actions = document.createElement('td');
-        const edit = Object.assign(document.createElement('button'), { className: 'ghost', textContent: 'Edit', type: 'button' });
-        edit.addEventListener('click', () => fillForm(row));
-        const del = Object.assign(document.createElement('button'), { className: 'danger', textContent: 'Delete', type: 'button' });
-        del.addEventListener('click', () => removeRow(row));
-        actions.append(edit, del);
-        tr.appendChild(actions);
-        tbody.appendChild(tr);
-      });
-    }
-
-    function fillForm(row) {
-      $('editId').value = row.id;
-      $('sku').value = row.sku; $('title').value = row.title; $('price').value = row.price;
-      $('quantity').value = row.quantity; $('condition').value = row.condition || 'New';
-      $('platform').value = row.platform || 'Other'; $('image_url').value = row.image_url || '';
-      $('source_url').value = row.source_url || ''; $('stripe_link').value = row.stripe_link || '';
-      $('published').value = String(row.published); $('description').value = row.description || '';
-      $('imageFile').value = '';
-      $('formTitle').textContent = 'Edit ' + row.sku;
-      $('saveBtn').textContent = 'Save changes';
-      $('formMsg').textContent = '';
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-
-    async function removeRow(row) {
-      if (!confirm('Delete ' + row.sku + '? This cannot be undone.')) return;
-      const { error } = await sb.from('products').delete().eq('id', row.id);
-      if (error) { $('formMsg').textContent = 'Delete failed: ' + error.message; return; }
-      loadRows();
-    }
-
-    sb.auth.onAuthStateChange((event) => { if (event === 'SIGNED_OUT') show('login'); });
-    enterIfAdmin();
-  </script>
 </body>
 </html>

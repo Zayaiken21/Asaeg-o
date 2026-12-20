@@ -1,7 +1,17 @@
+-- =====================================================================
+-- Asaeg-o Store: database setup
 -- Run this whole file once in the Supabase SQL editor for your project.
--- Everything the store shows (items, settings, images, customer accounts) lives in Supabase.
+--
+-- Structure
+--   1. Admins           who can open the dashboard
+--   2. Items            products shown on the store
+--   3. Store settings   one row of text, policies and support options
+--   4. Product images   the public photo bucket
+--   5. Support messages messages sent from the support form
+--   6. Customer accounts and first admin
+-- =====================================================================
 
--- ---------- Admins ----------
+-- ---------- 1. Admins ----------
 create table if not exists public.admins (
   user_id uuid primary key references auth.users(id) on delete cascade
 );
@@ -12,7 +22,7 @@ create policy "admins read own row"
   to authenticated
   using (user_id = auth.uid());
 
--- ---------- Items ----------
+-- ---------- 2. Items ----------
 create table if not exists public.products (
   id uuid primary key default gen_random_uuid(),
   sku text unique not null,
@@ -41,7 +51,7 @@ create policy "admins manage products"
   using (exists (select 1 from public.admins a where a.user_id = auth.uid()))
   with check (exists (select 1 from public.admins a where a.user_id = auth.uid()));
 
--- ---------- Store settings (replaces products.json) ----------
+-- ---------- 3. Store settings ----------
 create table if not exists public.store_settings (
   id integer primary key check (id = 1),
   settings jsonb not null default '{}'::jsonb,
@@ -63,7 +73,7 @@ create policy "admins manage store settings"
   using (exists (select 1 from public.admins a where a.user_id = auth.uid()))
   with check (exists (select 1 from public.admins a where a.user_id = auth.uid()));
 
--- ---------- Product images (Supabase Storage) ----------
+-- ---------- 4. Product images ----------
 insert into storage.buckets (id, name, public)
 values ('product-images', 'product-images', true)
 on conflict (id) do nothing;
@@ -90,13 +100,48 @@ create policy "admins delete product images"
   using (bucket_id = 'product-images'
     and exists (select 1 from public.admins a where a.user_id = auth.uid()));
 
--- ---------- Customer accounts ----------
--- Customers sign up with email and password through Supabase Auth (see the store's Account button).
--- Turn on email sign-ups in Authentication > Sign In / Providers, and choose whether
--- email confirmation is required. Customers can only read their own auth record;
--- nothing in this file lets customers change items or settings.
+-- ---------- 5. Support messages ----------
+-- Anyone can send a message (with length limits). Only admins can read,
+-- mark as handled, or delete messages.
+create table if not exists public.support_messages (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) between 1 and 120),
+  email text not null check (char_length(email) between 3 and 200),
+  message text not null check (char_length(message) between 1 and 1000),
+  page_url text check (page_url is null or char_length(page_url) <= 500),
+  handled boolean not null default false,
+  created_at timestamptz not null default now()
+);
+alter table public.support_messages enable row level security;
 
--- ---------- Grant yourself admin ----------
--- 1. In Authentication > Users, create your admin user (email and password).
--- 2. Copy its User UID and run:
---    insert into public.admins (user_id) values ('PASTE-USER-UID-HERE');
+create policy "anyone can send a support message"
+  on public.support_messages for insert
+  to anon, authenticated
+  with check (true);
+
+create policy "admins read support messages"
+  on public.support_messages for select
+  to authenticated
+  using (exists (select 1 from public.admins a where a.user_id = auth.uid()));
+
+create policy "admins update support messages"
+  on public.support_messages for update
+  to authenticated
+  using (exists (select 1 from public.admins a where a.user_id = auth.uid()))
+  with check (exists (select 1 from public.admins a where a.user_id = auth.uid()));
+
+create policy "admins delete support messages"
+  on public.support_messages for delete
+  to authenticated
+  using (exists (select 1 from public.admins a where a.user_id = auth.uid()));
+
+-- ---------- 6. Customer accounts and first admin ----------
+-- Customers sign up with email and password from the store's Account button.
+-- In Authentication > Sign In / Providers, turn on email sign-ups and choose
+-- whether email confirmation is required. Customers cannot change items,
+-- settings or support messages.
+--
+-- To make yourself an admin:
+--   1. In Authentication > Users, create your admin user (email and password).
+--   2. Copy its User UID and run:
+--      insert into public.admins (user_id) values ('PASTE-USER-UID-HERE');
