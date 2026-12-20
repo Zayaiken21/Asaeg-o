@@ -327,8 +327,7 @@ h1, h2, h3 { line-height: 1.2; }
   gap: 1.1rem;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
-  padding: .4rem calc((100% - min(270px, 80vw)) / 2) 1.1rem;
-  scroll-padding-inline: calc((100% - min(270px, 80vw)) / 2);
+  padding: .4rem .2rem 1.1rem;
   scrollbar-width: thin;
   list-style: none;
 }
@@ -1080,5 +1079,28 @@ html, body { overflow-x: hidden; overflow-x: clip; max-width: 100%; }
 /* 25  Showcase sits a little further left on phones */
 @media (max-width: 899px) {
   .stage-inner { left: -26px; right: 26px; }
+}
+
+/* 26  Premium finish: refined type, layered surfaces, polished buttons */
+body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+h1, h2, h3 { letter-spacing: -.02em; }
+.section-head { margin-top: 3.2rem; }
+.card {
+  border: 1px solid rgba(148, 183, 230, .45);
+  box-shadow: 0 1px 0 #ffffff inset, 0 18px 36px -18px rgba(11, 31, 58, .35), 0 4px 10px rgba(11, 31, 58, .08);
+}
+.btn {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 55%);
+  letter-spacing: .01em;
+}
+.price { font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.tag { backdrop-filter: blur(6px); }
+
+/* 27  Phones: the first featured card is centred on screen */
+@media (max-width: 640px) {
+  .rail {
+    padding-inline: calc((100% - min(270px, 80vw)) / 2);
+    scroll-padding-inline: calc((100% - min(270px, 80vw)) / 2);
+  }
 }
 
