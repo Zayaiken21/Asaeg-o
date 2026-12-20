@@ -98,7 +98,9 @@ h1, h2, h3 { line-height: 1.2; }
   animation: logo-breathe 3.6s ease-in-out infinite;
 }
 .brand:hover .brand-mark svg, .brand:focus-visible .brand-mark svg { transform: rotate(-10deg) scale(1.08); }
+.brand-store { color: var(--cyan); }
 .brand-word {
+  white-space: nowrap;
   font-size: 1.2rem; font-weight: 900; letter-spacing: -.02em; line-height: 1;
   background: linear-gradient(90deg, #67e8f9, #60a5fa, #e0f2fe, #4ade80, #67e8f9);
   background-size: 300% 100%;
@@ -113,14 +115,26 @@ h1, h2, h3 { line-height: 1.2; }
   box-shadow: 0 0 12px rgba(103, 232, 249, .35), inset 0 0 8px rgba(103, 232, 249, .12);
 }
 @keyframes logo-spin { to { transform: rotate(360deg); } }
+.logo-ring { transform-origin: 24px 24px; animation: logo-spin 9s linear infinite; }
+.logo-letter { filter: drop-shadow(0 0 4px rgba(103, 232, 249, .8)); }
+.logo-bar { animation: logo-bar-glow 2.8s ease-in-out infinite; }
+@keyframes logo-bar-glow { 0%, 100% { opacity: .65; } 50% { opacity: 1; } }
+.logo-stream { stroke-dasharray: 7; animation: logo-flow 1.6s linear infinite; }
+@keyframes logo-flow { to { stroke-dashoffset: -14; } }
+.logo-drop { transform-box: fill-box; transform-origin: center; animation: logo-drip 1.6s ease-in infinite; }
+@keyframes logo-drip {
+  0% { transform: translateY(-4px); opacity: 0; }
+  20% { opacity: 1; }
+  80% { transform: translateY(3px); opacity: 1; }
+  100% { transform: translateY(6px) scale(.6); opacity: 0; }
+}
 @keyframes logo-breathe {
   0%, 100% { filter: drop-shadow(0 0 4px rgba(103, 232, 249, .55)); }
   50% { filter: drop-shadow(0 0 12px rgba(103, 232, 249, .95)); }
 }
 @media (max-width: 480px) {
-  .brand-word { font-size: 1.05rem; }
-  .brand-mark { width: 30px; height: 30px; flex-basis: 30px; }
-  .brand-tag { display: none; }
+  .brand-word { font-size: 1rem; }
+  .brand-mark { width: 32px; height: 32px; flex-basis: 32px; }
   .header-row { gap: .5rem; }
   .site-nav { gap: .7rem; }
 }
@@ -968,6 +982,12 @@ dialog[open] { animation: dialog-in .5s var(--ease-out) both; }
   100% { transform: translateY(calc(var(--flow) * 1px)); opacity: 0; }
 }
 
+/* 18  Speed: below-the-fold sections are only drawn when they are near the screen */
+#how, #faq, footer {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 720px;
+}
+
 /* 16  Reduced motion: no movement, the content still shows */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -976,4 +996,29 @@ dialog[open] { animation: dialog-in .5s var(--ease-out) both; }
     scroll-behavior: auto !important;
   }
   .sec-in { opacity: 1; transform: none; }
+}
+
+/* 19  Touch 3D: phones have no mouse, so the 3D motion runs on its own */
+@media (max-width: 899px) {
+  .stage { display: block; height: 330px; }
+  .slab.s0 { transform: translate(-50%, -50%) translateZ(60px); }
+  .slab.s1 { transform: translate(calc(-50% - 118px), -40%) translateZ(-30px) rotateY(24deg) scale(.8); }
+  .slab.s2 { transform: translate(calc(-50% + 118px), -40%) translateZ(-30px) rotateY(-24deg) scale(.8); }
+}
+@media (hover: none) {
+  /* The showcase items keep their positions; only their photo panels sway */
+  .card { animation: touch-sway 7s ease-in-out infinite; }
+  .card:nth-child(3n + 2) { animation-delay: -2.3s; }
+  .card:nth-child(3n + 3) { animation-delay: -4.6s; }
+  .slab-media { animation: touch-sway 7s ease-in-out infinite; }
+  .slab.s1 .slab-media { animation-delay: -2.3s; }
+  .slab.s2 .slab-media { animation-delay: -4.6s; }
+  .logo-ring { animation-duration: 6s; }
+}
+@keyframes touch-sway {
+  0%, 100% { transform: perspective(900px) rotateX(3deg) rotateY(-4deg) translateY(0); }
+  50% { transform: perspective(900px) rotateX(-3deg) rotateY(4deg) translateY(-5px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card, .slab-media, .logo-stream, .logo-drop, .logo-bar { animation: none !important; }
 }

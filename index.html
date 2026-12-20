@@ -40,6 +40,8 @@
   <meta name="twitter:card" content="summary">
   <meta name="theme-color" content="#0b1f3a">
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://lupfoaoqditaxjyquwiu.supabase.co" crossorigin>
+  <link rel="dns-prefetch" href="https://lupfoaoqditaxjyquwiu.supabase.co">
   <link rel="stylesheet" href="assets/css/site.css">
   <script src="assets/js/config.js" defer></script>
   <script src="assets/js/support.js" defer></script>
@@ -57,22 +59,32 @@
     <div class="wrap header-row">
       <a class="brand" href="#top" aria-label="Asaeg-o Store, home">
         <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 40 40" focusable="false">
+          <svg viewBox="0 0 48 48" focusable="false">
             <defs>
               <linearGradient id="logoGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#ffffff"/>
+                <stop offset=".5" stop-color="#67e8f9"/>
+                <stop offset="1" stop-color="#4ade80"/>
+              </linearGradient>
+              <linearGradient id="logoRing" x1="0" y1="0" x2="1" y2="1">
                 <stop offset="0" stop-color="#67e8f9"/>
-                <stop offset=".55" stop-color="#2563eb"/>
+                <stop offset=".5" stop-color="#2563eb"/>
                 <stop offset="1" stop-color="#22c55e"/>
               </linearGradient>
+              <radialGradient id="logoDrop" cx=".35" cy=".3" r=".7">
+                <stop offset="0" stop-color="#ffffff"/>
+                <stop offset=".35" stop-color="#67e8f9"/>
+                <stop offset="1" stop-color="#2563eb"/>
+              </radialGradient>
             </defs>
-            <path d="M20 2.5 36 11.25v17.5L20 37.5 4 28.75v-17.5z" fill="url(#logoGrad)"/>
-            <path d="M20 9.5 29.5 15v10L20 30.5 10.5 25V15z" fill="#0b1f3a"/>
-            <path d="M20 9.5 29.5 15 20 20.5 10.5 15z" fill="#67e8f9"/>
-            <path d="M20 20.5 29.5 15v10L20 30.5z" fill="#2563eb" opacity=".8"/>
+            <circle class="logo-ring" cx="24" cy="24" r="21" fill="none" stroke="url(#logoRing)" stroke-width="2" stroke-dasharray="34 12" stroke-linecap="round"/>
+            <path class="logo-letter" d="M13 37 L24 11 L35 37" fill="none" stroke="url(#logoGrad)" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <path class="logo-bar" d="M18.2 28.5 H29.8" stroke="#67e8f9" stroke-width="3.2" stroke-linecap="round"/>
+            <path class="logo-stream" d="M24 31.5 V38" stroke="#67e8f9" stroke-width="2.4" stroke-linecap="round"/>
+            <circle class="logo-drop" cx="24" cy="40" r="3.4" fill="url(#logoDrop)"/>
           </svg>
         </span>
-        <span class="brand-word">Asaeg-o</span>
-        <span class="brand-tag">Store</span>
+        <span class="brand-word">Asaeg-o <span class="brand-store">Store</span></span>
       </a>
       <nav class="site-nav" aria-label="Main">
         <a href="#shop">Shop</a>

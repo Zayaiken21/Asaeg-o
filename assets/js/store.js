@@ -123,13 +123,15 @@
   }
 
   /* 4. Product cards */
-  function buildMedia(item) {
+  function buildMedia(item, first) {
     const media = make('div', 'media');
     if (item.image) {
       const img = make('img');
       img.src = item.image;
       img.alt = item.title;
-      img.loading = 'lazy';
+      // The first few photos are what visitors see first: load them now, with high priority.
+      img.loading = first ? 'eager' : 'lazy';
+      if (first) img.fetchPriority = 'high';
       img.decoding = 'async';
       img.width = 400;
       img.height = 300;
@@ -175,7 +177,7 @@
     return actions;
   }
 
-  function buildCard(item) {
+  function buildCard(item, first) {
     const li = make('li');
     const card = make('article', 'card');
     const glare = make('span', 'glare');
@@ -184,7 +186,7 @@
     const body = buildBody(item);
     body.appendChild(buildActions(item));
 
-    card.append(glare, buildMedia(item), body);
+    card.append(glare, buildMedia(item, first), body);
     attachTilt(card);
     li.appendChild(card);
     return li;
@@ -244,7 +246,8 @@
     const grid = $('grid');
     const end = Math.min(shown + PAGE_SIZE, current.length);
     for (let i = shown; i < end; i++) {
-      const li = buildCard(current[i]);
+      // The first four cards in the grid are the ones visitors see first.
+      const li = buildCard(current[i], i < 4);
       li.classList.add('reveal');
       li.style.transitionDelay = Math.min((i - shown) * 40, 320) + 'ms';
       grid.appendChild(li);
