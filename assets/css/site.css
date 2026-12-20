@@ -914,6 +914,60 @@ dialog[open] { animation: dialog-in .5s var(--ease-out) both; }
   .ai-launch { left: .75rem; bottom: .75rem; }
 }
 
+/* 17  Resin pour: liquid runs down from the logo as the visitor scrolls */
+.resin {
+  --flow: 0;                       /* px, set by resin.js from the scroll position */
+  --resin-x: 26px;                 /* centre of the logo mark on phones */
+  position: fixed; top: 64px; left: var(--resin-x);
+  width: 12px; height: calc(var(--flow) * 1px);
+  max-height: calc(100vh - 64px);
+  margin-left: -6px;
+  pointer-events: none; z-index: 19;
+  opacity: clamp(0, calc(var(--flow) / 36), 1);
+  transition: opacity .3s ease;
+}
+@media (min-width: 900px) { .resin { --resin-x: 69px; } }
+.resin-stream {
+  position: absolute; inset: 0; border-radius: 0 0 9px 9px; overflow: hidden;
+  background: linear-gradient(90deg, #0b3a8a 0%, #2563eb 26%, #67e8f9 50%, #2563eb 74%, #0b3a8a 100%);
+  box-shadow: 0 0 16px rgba(103, 232, 249, .6), 0 0 38px rgba(37, 99, 235, .4), inset 0 0 6px rgba(255, 255, 255, .35);
+}
+.resin-stream::before {
+  content: ""; position: absolute; inset: 0;
+  background: repeating-linear-gradient(180deg, rgba(255, 255, 255, 0) 0 14px, rgba(255, 255, 255, .22) 14px 18px);
+  background-size: 100% 36px;
+  animation: resin-ripple 2.4s linear infinite;
+}
+.resin-glint {
+  position: absolute; top: 0; bottom: 0; left: 22%; width: 22%; border-radius: 99px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .95), rgba(255, 255, 255, .15) 80%);
+  filter: blur(.4px);
+}
+.resin-bulb {
+  position: absolute; left: 50%; bottom: -10px; width: 24px; height: 24px; margin-left: -12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #ffffff 0%, #a5f3fc 18%, #2563eb 58%, #0b1f3a 100%);
+  box-shadow: 0 0 24px rgba(103, 232, 249, .85), 0 6px 14px rgba(11, 31, 58, .35);
+  animation: resin-bulb-pulse 2.8s ease-in-out infinite;
+}
+.resin-drop {
+  position: absolute; top: 0; left: 50%; width: 9px; height: 12px; margin-left: -4.5px;
+  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  background: radial-gradient(circle at 35% 30%, #ffffff, #67e8f9 40%, #2563eb);
+  box-shadow: 0 0 12px rgba(103, 232, 249, .95);
+  animation: resin-fall 2.8s ease-in infinite;
+}
+@keyframes resin-ripple { to { background-position: 0 36px; } }
+@keyframes resin-bulb-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
+@keyframes resin-fall {
+  0% { transform: translateY(0) scale(.6); opacity: 0; }
+  12% { opacity: 1; }
+  100% { transform: translateY(calc(var(--flow) * 1px)); opacity: 0; }
+}
+
 /* 16  Reduced motion: no movement, the content still shows */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
