@@ -1104,3 +1104,10 @@ h1, h2, h3 { letter-spacing: -.02em; }
   }
 }
 
+/* 28  Touch targets: every tappable control is at least 44px tall on phones */
+@media (max-width: 899px) {
+  .site-nav a, .header-row > a:not(.brand), .skip-link { display: inline-flex; align-items: center; min-height: 44px; padding-inline: .45rem; }
+  .slab .slab-buy, .chip-btn { min-height: 44px; }
+  footer a { display: inline-flex; align-items: center; min-height: 44px; }
+}
+
