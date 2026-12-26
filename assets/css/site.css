@@ -230,17 +230,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .logo-ring { transform-origin: 24px 24px; animation: logo-orbit 14s linear infinite; }
 .logo-bar { animation: logo-pulse 3.2s ease-in-out infinite; }
-.logo-stream { stroke-dasharray: 6 3; animation: logo-pour 1.8s linear infinite; }
-.logo-drop { transform-box: fill-box; transform-origin: center; animation: logo-drip 2.2s ease-in infinite; }
+.logo-stream { opacity: 0.7; }
+.logo-drop { transform-box: fill-box; transform-origin: center; animation: logo-pulse 3.2s ease-in-out infinite; }
 @keyframes logo-orbit { to { transform: rotate(360deg); } }
-@keyframes logo-pulse { 0%, 100% { opacity: 0.72; } 50% { opacity: 1; } }
-@keyframes logo-pour { to { stroke-dashoffset: -18; } }
-@keyframes logo-drip {
-  0% { transform: translateY(-3px) scale(0.75); opacity: 0; }
-  25% { opacity: 1; }
-  80% { transform: translateY(2.5px) scale(1); opacity: 0.95; }
-  100% { transform: translateY(5px) scale(0.5); opacity: 0; }
-}
+@keyframes logo-pulse { 0%, 100% { opacity: 0.68; } 50% { opacity: 1; } }
 
 .site-nav {
   display: flex;
@@ -287,95 +280,60 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .account-btn:hover { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.44); }
 
-/* 05 Sculpted Liquid Resin Drip (aligned beneath .brand-mark via resin.js) */
+/* 05 Refined Liquid Meniscus Rail (docked flush along header bottom seam) */
 .resin {
-  --flow: 0;
-  --resin-x: 42px;
-  --resin-top: 58px;
   --progress: 0;
+  --resin-top: 60px;
   position: fixed;
   top: var(--resin-top);
-  left: var(--resin-x);
-  width: 6px;
-  height: calc(var(--flow) * 1px);
-  margin-left: -3px;
+  left: 0;
+  right: 0;
+  height: 2.5px;
   pointer-events: none;
-  z-index: 25;
-  opacity: clamp(0, calc(var(--flow) / 28), 0.92);
-  transition: opacity 220ms var(--ease);
+  z-index: 31;
+  opacity: 0;
+  transition: opacity 200ms var(--ease);
 }
-.resin[data-active="false"] { opacity: 0; }
-/* Delicate meniscus flare attaching stream directly to the header underside */
-.resin-meniscus {
-  position: absolute;
-  top: -2px;
-  left: 50%;
-  width: 18px;
-  height: 10px;
-  margin-left: -9px;
-  background: radial-gradient(ellipse at 50% 0%, rgba(125, 211, 252, 0.85) 0%, rgba(14, 165, 233, 0.48) 45%, transparent 72%);
-  filter: blur(0.4px);
+.resin[data-active="true"] { opacity: 1; }
+.resin-meniscus,
+.resin-droplet {
+  display: none;
 }
 .resin-stream {
   position: absolute;
   inset: 0;
-  border-radius: 0 0 99px 99px;
-  overflow: hidden;
+  transform-origin: left center;
+  transform: scaleX(var(--progress));
   background: linear-gradient(90deg,
     rgba(29, 78, 216, 0.85) 0%,
-    rgba(14, 165, 233, 0.95) 36%,
-    rgba(224, 242, 254, 0.98) 52%,
-    rgba(14, 165, 233, 0.9) 70%,
-    rgba(11, 18, 32, 0.88) 100%);
-  box-shadow: 0 0 10px rgba(14, 165, 233, 0.36);
+    rgba(14, 165, 233, 0.96) 65%,
+    rgba(125, 211, 252, 1) 100%);
+  overflow: hidden;
+  will-change: transform;
 }
 .resin-glint {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 28%;
-  width: 24%;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.25) 75%, rgba(255, 255, 255, 0) 100%);
+  right: 0;
+  width: 72px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.85), transparent);
+  animation: rail-sheen 3.6s ease-in-out infinite;
 }
-/* Sculpted glossy teardrop suspended at the leading tip */
 .resin-bulb {
   position: absolute;
-  left: 50%;
-  bottom: -11px;
-  width: 12px;
-  height: 16px;
-  margin-left: -6px;
-  border-radius: 50% 50% 50% 50% / 68% 68% 36% 36%;
-  background: radial-gradient(circle at 36% 32%, #FFFFFF 0%, #BAE6FD 24%, #0EA5E9 58%, #1E3A8A 100%);
-  box-shadow: 0 3px 10px rgba(14, 165, 233, 0.42), inset 0 -2px 3px rgba(11, 18, 32, 0.35);
-  animation: drip-sway 3.2s ease-in-out infinite;
-}
-.resin-droplet {
-  position: absolute;
-  top: 4px;
-  left: 50%;
+  top: 50%;
+  left: calc(var(--progress) * 100%);
   width: 5px;
-  height: 8px;
-  margin-left: -2.5px;
-  border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%;
-  background: linear-gradient(180deg, #E0F2FE, #0EA5E9 65%, #1D4ED8);
-  opacity: 0;
-  animation: droplet-glide 3.4s cubic-bezier(0.4, 0, 0.8, 0.4) infinite;
+  height: 5px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: #E0F2FE;
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.75);
 }
-.resin-droplet.d2 { animation-delay: -1.7s; width: 4px; height: 6px; margin-left: -2px; }
-@keyframes drip-sway {
-  0%, 100% { transform: scaleY(1) scaleX(1); }
-  50% { transform: scaleY(1.12) scaleX(0.94); }
-}
-@keyframes droplet-glide {
-  0% { transform: translateY(0) scale(0.7); opacity: 0; }
-  12% { opacity: 0.9; }
-  88% { opacity: 0.85; }
-  100% { transform: translateY(calc(var(--flow) * 1px)) scale(0.6); opacity: 0; }
-}
-@media (max-width: 640px) {
-  .resin { width: 4px; margin-left: -2px; opacity: clamp(0, calc(var(--flow) / 30), 0.72); }
-  .resin-bulb { width: 9px; height: 12px; margin-left: -4.5px; bottom: -8px; }
+@keyframes rail-sheen {
+  0%, 100% { transform: translateX(-20px); opacity: 0.4; }
+  50% { transform: translateX(6px); opacity: 0.95; }
 }
 
 /* 06 Hero */

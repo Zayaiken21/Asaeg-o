@@ -741,9 +741,17 @@
       a.href = 'mailto:' + s.contactEmail;
       contact.appendChild(a);
     }
+    const formatPhone = (raw) => {
+      const digits = raw.replace(/\D/g, '');
+      if (digits.length === 10) return '(' + digits.slice(0, 3) + ') ' + digits.slice(3, 6) + '-' + digits.slice(6);
+      if (digits.length === 11 && digits[0] === '1') {
+        return '+1 (' + digits.slice(1, 4) + ') ' + digits.slice(4, 7) + '-' + digits.slice(7);
+      }
+      return raw;
+    };
     const phone = s.support && s.support.phone ? String(s.support.phone).trim() : '';
     if (phone) {
-      const a = make('a', '', phone);
+      const a = make('a', 'mono-num', formatPhone(phone));
       a.href = 'tel:' + phone.replace(/[^\d+]/g, '');
       contact.appendChild(a);
     }
