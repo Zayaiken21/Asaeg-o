@@ -3,14 +3,14 @@
 <head>
   <script>
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-    if (location.hash && !['#shop', '#marketplaces', '#how', '#faq'].includes(location.hash)) {
+    if (location.hash && !['#shop', '#marketplaces', '#how', '#conditions', '#faq'].includes(location.hash)) {
       history.replaceState(null, '', location.pathname + location.search);
     }
   </script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Asaeg-o Store – Verified Deals on Direct, eBay &amp; Amazon</title>
-  <meta name="description" content="Shop inspected new and pre-owned items with clear grading and live stock. Buy direct via Stripe or PayPal, or compare our eBay, Amazon, and Walmart prices.">
+  <title>Asaeg-o Store – Verified Deals: Direct, eBay, Amazon &amp; Walmart</title>
+  <meta name="description" content="Shop inspected new and pre-owned deals with real unedited photos and live stock. Buy direct via Stripe or PayPal, or compare eBay, Amazon &amp; Walmart prices.">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
   <meta name="theme-color" content="#0B1220">
   <meta name="format-detection" content="telephone=no">
@@ -18,9 +18,10 @@
 
   <!-- OpenGraph Social Card -->
   <meta property="og:type" content="website">
+  <meta property="og:locale" content="en_US">
   <meta property="og:site_name" content="Asaeg-o Store">
-  <meta property="og:title" content="Asaeg-o Store – Verified Deals on Direct, eBay &amp; Amazon">
-  <meta property="og:description" content="Inspected new and pre-owned goods with transparent condition grading, live stock, and side-by-side prices across Direct, eBay, Amazon, and Walmart.">
+  <meta property="og:title" content="Asaeg-o Store – Verified Deals: Direct, eBay, Amazon &amp; Walmart">
+  <meta property="og:description" content="Real unedited photos, transparent condition grading, and side-by-side price checks across Direct, eBay, Amazon, and Walmart. Guest checkout enabled.">
   <meta property="og:image" content="/assets/images/og_share_banner_1798313153166.jpg">
   <meta property="og:image:width" content="1408">
   <meta property="og:image:height" content="768">
@@ -29,8 +30,8 @@
 
   <!-- Twitter / X Large Summary Card -->
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Asaeg-o Store – Verified Deals on Direct, eBay &amp; Amazon">
-  <meta name="twitter:description" content="Shop inspected new and pre-owned goods. Buy direct with Stripe or PayPal, or compare our official eBay, Amazon, and Walmart listings.">
+  <meta name="twitter:title" content="Asaeg-o Store – Verified Deals: Direct, eBay, Amazon &amp; Walmart">
+  <meta name="twitter:description" content="Shop inspected new and pre-owned deals with unedited condition photos. Compare Direct vs eBay, Amazon &amp; Walmart before you buy.">
   <meta name="twitter:image" content="/assets/images/og_share_banner_1798313153166.jpg">
 
   <!-- Fonts: Plus Jakarta Sans (Display), DM Sans (Body), IBM Plex Mono (Prices/SKUs) -->
@@ -43,12 +44,12 @@
   <link rel="dns-prefetch" href="https://lupfoaoqditaxjyquwiu.supabase.co">
   <link rel="preload" as="image" href="/assets/images/hero_showcase_editorial_1798313152978.jpg">
 
-  <link rel="stylesheet" href="assets/css/site.css?v=20261226b">
+  <link rel="stylesheet" href="assets/css/site.css?v=20261226e">
   <script src="assets/js/config.js?v=20261226a" defer></script>
   <script src="assets/js/support.js?v=20261226a" defer></script>
   <script src="assets/js/analytics.js?v=20261226a" defer></script>
   <script src="assets/js/admin-bar.js?v=20261226a" defer></script>
-  <script src="assets/js/store.js?v=20261226c" defer></script>
+  <script src="assets/js/store.js?v=20261226e" defer></script>
   <script src="assets/js/resin.js?v=20261226b" defer></script>
 
   <!-- Initial structured data (enriched dynamically with live products in store.js) -->
@@ -57,13 +58,22 @@
     "@context": "https://schema.org",
     "@graph": [
       {
-        "@type": "Organization",
+        "@type": "OnlineStore",
         "name": "Asaeg-o Store",
-        "description": "Verified new and pre-owned goods sold direct and through official partner listings on eBay, Amazon, and Walmart."
+        "description": "Verified new and pre-owned goods with real unedited condition photos, sold direct with Stripe and PayPal guest checkout and compared across official eBay, Amazon, and Walmart listings."
       },
       {
         "@type": "WebSite",
         "name": "Asaeg-o Store"
+      },
+      {
+        "@type": "HowTo",
+        "name": "How to compare prices and buy from Asaeg-o Store",
+        "step": [
+          { "@type": "HowToStep", "position": 1, "name": "Inspect the unedited photo & grade", "text": "Tap any item to view full-resolution uncropped photography, SKU, condition grade, and live stock." },
+          { "@type": "HowToStep", "position": 2, "name": "Compare direct vs partner stores", "text": "Check our direct price side-by-side against official eBay, Amazon, or Walmart listings." },
+          { "@type": "HowToStep", "position": 3, "name": "Check out securely as a guest", "text": "Pay safely via Stripe, PayPal, or your chosen marketplace with full buyer protection." }
+        ]
       }
     ]
   }
@@ -158,17 +168,17 @@
       <div class="wrap hero-grid">
         <div class="hero-copy">
           <p class="eyebrow" id="heroEyebrow">Verified Direct &amp; Partner Store</p>
-          <h1 id="page-title"><span id="heroTitle">Graded, authentic goods. Best price across every store.</span></h1>
-          <p class="lead" id="heroLead">Buy direct with encrypted Stripe or PayPal checkout, or compare our official eBay, Amazon, and Walmart listings before you commit.</p>
+          <h1 id="page-title"><span id="heroTitle">Real photos. Honest grades. Best price across every store.</span></h1>
+          <p class="lead" id="heroLead">Every item shows unedited condition photos and live stock. Check out direct with Stripe or PayPal, or compare our official eBay, Amazon, and Walmart listings first.</p>
 
           <div class="cta-row">
-            <a class="btn btn-primary" href="#shop">Shop all items</a>
+            <a class="btn btn-primary" href="#shop">Shop live deals</a>
             <a class="btn btn-outline-light" href="#marketplaces">Compare marketplaces</a>
           </div>
 
           <p class="hero-micro-trust">
             <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>
-            <span>No account required to buy · Clear condition grading · Live stock counts</span>
+            <span>Guest checkout · Unedited original photos · Live stock counts</span>
           </p>
         </div>
 
@@ -351,6 +361,39 @@
         </div>
       </section>
 
+      <!-- ===================== 6b. CONDITION GRADING GUIDE ===================== -->
+      <section class="block" id="conditions" aria-labelledby="conditions-title">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">Zero-surprise grading</p>
+            <h2 class="section" id="conditions-title">How we grade every item</h2>
+            <p class="section-sub">All photos are uncropped and unedited with zero color filters, so the item pictured is the exact condition that arrives at your door.</p>
+          </div>
+        </div>
+        <div class="grade-grid">
+          <article class="grade-item">
+            <span class="grade-code">Grade A</span>
+            <h3>New</h3>
+            <p>Unused and never placed into regular service. Original box or tags included whenever shown in the listing photos.</p>
+          </article>
+          <article class="grade-item">
+            <span class="grade-code">Grade A−</span>
+            <h3>Open Box / Like New</h3>
+            <p>Opened for inspection or testing with minimal to zero visible wear. Functions cleanly out of the package.</p>
+          </article>
+          <article class="grade-item">
+            <span class="grade-code">Grade B</span>
+            <h3>Good</h3>
+            <p>Pre-owned with light cosmetic marks from normal handling. Checked, accurate, and clearly photographed from real angles.</p>
+          </article>
+          <article class="grade-item">
+            <span class="grade-code">Grade C</span>
+            <h3>Fair / As Pictured</h3>
+            <p>Noticeable cosmetic wear or missing secondary accessories, priced accordingly and documented in full unedited photos.</p>
+          </article>
+        </div>
+      </section>
+
       <!-- ===================== 7. FAQ ===================== -->
       <section class="block faq-section" id="faq" aria-labelledby="faq-title">
         <div class="section-head">
@@ -408,6 +451,7 @@
           <div class="foot-col">
             <h4>Help</h4>
             <a href="#how">How ordering works</a>
+            <a href="#conditions">Condition guide</a>
             <a href="#faq">FAQ &amp; policies</a>
           </div>
         </nav>
@@ -436,6 +480,7 @@
 
         <div class="pm-actions">
           <button class="btn btn-primary pm-buy" type="button" id="pmBuyBtn">Buy direct</button>
+          <button class="btn btn-secondary pm-share-btn" type="button" id="pmShareBtn">Copy link</button>
         </div>
 
         <div class="pm-compare" id="pmCompare" hidden>

@@ -250,7 +250,17 @@
     const stock = stockInfo(item.quantity);
 
     const media = $('pmMedia');
-    media.replaceChildren(makeProductImage(item, true));
+    media.replaceChildren();
+    if (item.image) {
+      const zoomBtn = make('button', 'pm-photo-btn');
+      zoomBtn.type = 'button';
+      zoomBtn.setAttribute('aria-label', 'View full-resolution photo of ' + item.title);
+      zoomBtn.appendChild(makeProductImage(item, true));
+      zoomBtn.addEventListener('click', () => openFullPhoto(item));
+      media.append(zoomBtn, make('p', 'pm-photo-note', 'Original unedited photo · Tap to inspect full size'));
+    } else {
+      media.appendChild(makeFallbackMedia(item.title));
+    }
 
     $('pmMeta').textContent = [item.condition, platformLabel(item.platform), 'SKU ' + item.id].filter(Boolean).join(' · ');
     $('pmTitle').textContent = item.title;
@@ -269,6 +279,16 @@
       $('productModal').close();
       openCheckout(item);
     };
+
+    const shareBtn = $('pmShareBtn');
+    if (shareBtn) {
+      shareBtn.textContent = 'Copy link';
+      shareBtn.onclick = () => copyItemLink(item, shareBtn);
+    }
+
+    const url = new URL(location.href);
+    url.searchParams.set('item', item.id);
+    history.replaceState(null, '', url.pathname + url.search + url.hash);
 
     const compareBox = $('pmCompare');
     const compareList = $('pmCompareList');
@@ -305,11 +325,67 @@
     $('productModal').showModal();
   }
 
+  function copyItemLink(item, btn) {
+    const shareUrl = new URL(location.origin + location.pathname);
+    shareUrl.searchParams.set('item', item.id);
+    const text = shareUrl.toString();
+    const done = () => {
+      btn.textContent = 'Link copied';
+      setTimeout(() => { if (btn.isConnected) btn.textContent = 'Copy link'; }, 1800);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(() => {});
+    } else {
+      const ta = make('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); done(); } catch {}
+      ta.remove();
+    }
+  }
+
+  function openFullPhoto(item) {
+    if (!item || !item.image) return;
+    let d = $('photoBox');
+    if (!d) {
+      d = make('dialog', 'photo-box');
+      d.id = 'photoBox';
+      d.setAttribute('aria-label', 'Full-size product photo');
+      d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+      document.body.appendChild(d);
+    }
+    const closeBtn = make('button', 'photo-box-close', 'Close');
+    closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', 'Close full-size photo');
+    closeBtn.addEventListener('click', () => d.close());
+
+    const img = make('img');
+    img.src = item.image;
+    img.alt = item.title + (item.condition ? ' – ' + item.condition : '') + ' (original unedited photo)';
+    img.referrerPolicy = 'no-referrer';
+    img.decoding = 'async';
+
+    const caption = make('p', 'photo-box-caption', [item.title, item.condition, 'Original unedited photo'].filter(Boolean).join(' · '));
+    d.replaceChildren(closeBtn, img, caption);
+    d.showModal();
+  }
+
   function setupProductModal() {
     const dlg = $('productModal');
     if (!dlg) return;
+    const clearItemParam = () => {
+      const url = new URL(location.href);
+      if (url.searchParams.has('item')) {
+        url.searchParams.delete('item');
+        history.replaceState(null, '', url.pathname + url.search + url.hash);
+      }
+    };
     $('pmClose').addEventListener('click', () => dlg.close());
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+    dlg.addEventListener('close', clearItemParam);
   }
 
   /* Filters, Search, Sorting & Paging */
@@ -699,16 +775,18 @@
   function buildFaqItems() {
     const s = state.store;
     return [
-      ['How do direct checkout and partner store links work?',
-        'Items available directly on Asaeg-o can be purchased via encrypted Stripe or PayPal checkout. When an item is also listed on our eBay, Amazon, or Walmart storefronts, we link it side-by-side so you can choose your preferred shipping perks, gift cards, or buyer protection.'],
-      ['Is my payment information safe?',
-        'Yes. All direct card and PayPal details are entered exclusively on Stripe or PayPal’s encrypted checkout pages—never processed or stored on our servers.'],
+      ['Are the product photos real and unedited?',
+        'Yes. Every product photo on Asaeg-o is displayed uncropped and without color filters inside a neutral frame so you can verify exact condition before you buy. Tap any item photo to inspect it full size.'],
+      ['How do direct checkout and partner store price comparisons work?',
+        'Items available directly on Asaeg-o can be purchased via encrypted Stripe or PayPal guest checkout. When an item is also listed on our eBay, Amazon, or Walmart storefronts, we display those listings side-by-side so you can pick the lowest total price, preferred shipping speed, or buyer protection.'],
+      ['What do the item condition grades mean?',
+        'New items are unused with original packaging when noted. Open Box / Like New items show little to no wear and are tested. Good items have light cosmetic signs of use and work as intended. Fair items have visible wear clearly pictured in the unedited listing photos.'],
+      ['Is my payment information safe with guest checkout?',
+        'Yes. You never need to create an account to buy. All direct card and PayPal details are entered exclusively on Stripe or PayPal’s encrypted checkout pages—never processed or stored on our servers.'],
       ['Do you earn a commission on eBay, Amazon, or Walmart links?',
         'Yes. When you click through to our partner marketplace listings and complete a qualifying purchase, Asaeg-o may earn a small referral commission at zero additional cost to you.'],
-      ['What is your shipping policy?',
-        s.shippingPolicy || 'Orders ship promptly with tracking. Marketplace purchases follow the shipping speeds and guarantees of eBay, Amazon, or Walmart.'],
-      ['What is your return policy?',
-        s.returnPolicy || 'Please reach out via our Help widget or contact email if you have any issue with an order. Partner marketplace purchases are also covered by each platform’s buyer protection policy.']
+      ['What is your shipping and return policy?',
+        (s.shippingPolicy || 'Orders ship promptly with tracking. Marketplace purchases follow the shipping speeds and guarantees of eBay, Amazon, or Walmart.') + ' ' + (s.returnPolicy || 'Reach out via our Help widget or contact email for any order issue; partner purchases are also protected by each platform’s guarantee.')]
     ];
   }
 
@@ -756,9 +834,9 @@
       contact.appendChild(a);
     }
 
-    const title = storeName + ' – Verified Deals on Direct, eBay & Amazon';
+    const title = storeName + ' – Verified Deals: Direct, eBay, Amazon & Walmart';
     document.title = title;
-    const desc = s.description || 'Shop inspected new and pre-owned items with clear grading and live stock. Buy direct via Stripe or PayPal, or compare our eBay, Amazon, and Walmart prices.';
+    const desc = s.description || 'Shop inspected new and pre-owned deals with real unedited photos and live stock. Buy direct via Stripe or PayPal, or compare eBay, Amazon & Walmart prices.';
     const setMeta = (selector, value) => {
       const el = document.querySelector(selector);
       if (el && value) el.setAttribute('content', value);
@@ -777,7 +855,12 @@
   function injectJsonLd() {
     const s = state.store;
     const name = s.name || 'Asaeg-o Store';
-    const siteUrl = safeUrl(s.siteUrl) || (location.origin + location.pathname);
+    const siteUrl = (safeUrl(s.siteUrl) || (location.origin + location.pathname)).replace(/\/$/, '') + '/';
+    const links = s.storeLinks || {};
+    const sameAs = [safeUrl(links.ebay), safeUrl(links.amazon), safeUrl(links.walmart)].filter(Boolean);
+    const phone = s.support && s.support.phone ? String(s.support.phone).trim() : '';
+    const priceValidUntil = new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10);
+
     const faqEntities = buildFaqItems().map(([q, a]) => ({
       '@type': 'Question',
       name: q,
@@ -788,19 +871,35 @@
       '@context': 'https://schema.org',
       '@graph': [
         {
-          '@type': 'Organization',
+          '@type': 'OnlineStore',
+          '@id': siteUrl + '#store',
           name,
           url: siteUrl,
-          description: s.description || undefined,
-          email: s.contactEmail || undefined
+          logo: location.origin + '/assets/images/og_share_banner_1798313153166.jpg',
+          description: s.description || 'Verified new and pre-owned goods with unedited condition photos, sold direct and compared across eBay, Amazon, and Walmart.',
+          email: s.contactEmail || undefined,
+          telephone: phone || undefined,
+          sameAs: sameAs.length ? sameAs : undefined,
+          contactPoint: (s.contactEmail || phone) ? {
+            '@type': 'ContactPoint',
+            contactType: 'customer service',
+            email: s.contactEmail || undefined,
+            telephone: phone || undefined,
+            availableLanguage: 'English'
+          } : undefined
         },
         {
           '@type': 'WebSite',
+          '@id': siteUrl + '#website',
           name,
           url: siteUrl,
+          publisher: { '@id': siteUrl + '#store' },
           potentialAction: {
             '@type': 'SearchAction',
-            target: siteUrl + '#shop?q={search_term_string}',
+            target: {
+              '@type': 'EntryPoint',
+              urlTemplate: siteUrl + '?q={search_term_string}#shop'
+            },
             'query-input': 'required name=search_term_string'
           }
         },
@@ -808,7 +907,19 @@
           '@type': 'BreadcrumbList',
           itemListElement: [
             { '@type': 'ListItem', position: 1, name: 'Home', item: siteUrl },
-            { '@type': 'ListItem', position: 2, name: 'Shop', item: siteUrl + '#shop' }
+            { '@type': 'ListItem', position: 2, name: 'Shop all items', item: siteUrl + '#shop' },
+            { '@type': 'ListItem', position: 3, name: 'Partner stores', item: siteUrl + '#marketplaces' },
+            { '@type': 'ListItem', position: 4, name: 'Condition guide', item: siteUrl + '#conditions' }
+          ]
+        },
+        {
+          '@type': 'HowTo',
+          name: 'How to compare prices and buy from Asaeg-o Store',
+          description: 'Inspect unedited photos, compare direct vs eBay, Amazon, and Walmart pricing, and check out as a guest.',
+          step: [
+            { '@type': 'HowToStep', position: 1, name: 'Inspect the unedited photo & grade', text: 'Tap any item to view full-resolution uncropped photography, SKU, condition grade, and live stock availability.' },
+            { '@type': 'HowToStep', position: 2, name: 'Compare direct vs partner stores', text: 'Review our direct price alongside official eBay, Amazon, or Walmart listings whenever available.' },
+            { '@type': 'HowToStep', position: 3, name: 'Check out securely as a guest', text: 'Pay on Stripe, PayPal, or your preferred marketplace with buyer protection and no forced sign-up.' }
           ]
         },
         {
@@ -817,32 +928,65 @@
         },
         {
           '@type': 'ItemList',
-          name: name + ' catalog',
+          name: name + ' live catalog',
           numberOfItems: state.products.length,
           itemListElement: state.products.map((p, i) => {
-            const prices = [p.price, ...p.offers.filter((o) => o.price !== null).map((o) => o.price)];
+            const pricedOffers = p.offers.filter((o) => o.price !== null);
+            const prices = [p.price, ...pricedOffers.map((o) => o.price)];
             const lowPrice = Math.min(...prices);
             const highPrice = Math.max(...prices);
+            const currency = s.currency || 'USD';
+            const conditionUrl = p.condition === 'New'
+              ? 'https://schema.org/NewCondition'
+              : (p.condition === 'Refurbished' ? 'https://schema.org/RefurbishedCondition' : 'https://schema.org/UsedCondition');
+            const availabilityUrl = p.quantity > 0 ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut';
+            const itemUrl = siteUrl + '?item=' + encodeURIComponent(p.id);
+
+            const directOffer = {
+              '@type': 'Offer',
+              price: Number(p.price).toFixed(2),
+              priceCurrency: currency,
+              priceValidUntil,
+              availability: availabilityUrl,
+              itemCondition: conditionUrl,
+              url: itemUrl,
+              seller: { '@id': siteUrl + '#store' }
+            };
+
+            const offersNode = pricedOffers.length > 0
+              ? {
+                  '@type': 'AggregateOffer',
+                  lowPrice: lowPrice.toFixed(2),
+                  highPrice: highPrice.toFixed(2),
+                  offerCount: prices.length,
+                  priceCurrency: currency,
+                  offers: [
+                    directOffer,
+                    ...pricedOffers.map((o) => ({
+                      '@type': 'Offer',
+                      price: Number(o.price).toFixed(2),
+                      priceCurrency: currency,
+                      priceValidUntil,
+                      availability: availabilityUrl,
+                      itemCondition: conditionUrl,
+                      url: o.url,
+                      seller: { '@type': 'Organization', name: o.label }
+                    }))
+                  ]
+                }
+              : directOffer;
+
             return {
               '@type': 'ListItem',
               position: i + 1,
               item: {
                 '@type': 'Product',
                 name: p.title,
-                description: p.description || undefined,
+                description: p.description || ('Inspected ' + (p.condition || 'pre-owned') + ' item with original unedited photography and live stock.'),
                 sku: p.id,
+                url: itemUrl,
                 image: p.image || undefined,
-                offers: {
-                  '@type': prices.length > 1 ? 'AggregateOffer' : 'Offer',
-                  lowPrice: lowPrice.toFixed(2),
-                  highPrice: highPrice.toFixed(2),
-                  price: Number(p.price).toFixed(2),
-                  offerCount: prices.length,
-                  priceCurrency: s.currency || 'USD',
-                  availability: p.quantity > 0 ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut',
-                  itemCondition: p.condition === 'New' ? 'https://schema.org/NewCondition' : 'https://schema.org/UsedCondition',
-                  url: siteUrl + '#shop'
-                }
+                offers: offersNode
               }
             };
           })
@@ -886,6 +1030,7 @@
       state.store = loaded.store;
       state.products = loaded.products;
 
+      applyInitialUrlParams();
       renderStoreText();
       applyMarketplaceLinks();
       buildFilters();
@@ -895,6 +1040,7 @@
       setupStageParallax();
       injectJsonLd();
       render();
+      openDeepLinkedItem();
       watchSession();
 
       if (window.AsaegSupport) window.AsaegSupport.init(state.store.support, getClient);
@@ -902,6 +1048,23 @@
       showMessage('Live inventory could not be loaded right now. Please refresh the page.');
       renderFaq();
     }
+  }
+
+  function applyInitialUrlParams() {
+    const params = new URLSearchParams(location.search);
+    const q = params.get('q');
+    const cond = params.get('condition');
+    const plat = params.get('platform');
+    if (q && $('q')) $('q').value = q;
+    if (cond && state.products.some((p) => p.condition === cond)) state.condition = cond;
+    if (plat && state.products.some((p) => p.platform === plat)) state.platform = plat;
+  }
+
+  function openDeepLinkedItem() {
+    const sku = new URLSearchParams(location.search).get('item');
+    if (!sku) return;
+    const match = state.products.find((p) => p.id.toLowerCase() === sku.toLowerCase());
+    if (match) openProductDetail(match);
   }
 
   init();

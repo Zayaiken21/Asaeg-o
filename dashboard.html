@@ -410,11 +410,13 @@
     .tone-good { color: var(--ok); font-weight: 600; }
     .tone-bad { color: var(--bad); font-weight: 600; }
     .thumb {
-      width: 44px;
-      height: 44px;
+      width: 48px;
+      height: 48px;
+      padding: 3px;
       border-radius: 6px;
-      object-fit: cover;
-      background: var(--surface-tint);
+      object-fit: contain;
+      background: #FFFFFF;
+      border: 1px solid var(--line);
       display: block;
     }
     .thumb-fallback {
