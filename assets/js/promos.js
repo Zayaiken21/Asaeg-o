@@ -1,13 +1,12 @@
 /* =====================================================================
-   promos.js — Home Screen App Install (5% Direct Off), Partner Newsletter
-   (15% Off Partner Stores), Service Worker & 7-Second Smart Popup
-   Zero schema migrations: newsletter signups write to support_messages
-   with forward_email=true and [NEWSLETTER_SIGNUP] prefix for admin pings.
+   promos.js — Home Screen App Install (5% Direct Off ONLY inside actual
+   installed Home Screen web app), Animated iOS/Android Install Clip,
+   Partner Newsletter (15% Off Partner Stores), Service Worker & 7s Popup
    ===================================================================== */
 (function () {
   'use strict';
 
-  var STORAGE_INSTALLED = 'asaeg_homescreen_installed';
+  var STORAGE_LEGACY_INSTALLED = 'asaeg_homescreen_installed';
   var STORAGE_NEWSLETTER = 'asaeg_newsletter_joined';
   var STORAGE_NEWSLETTER_EMAIL = 'asaeg_newsletter_email';
   var SESSION_POPUP_SEEN = 'asaeg_promo_popup_closed';
@@ -32,6 +31,9 @@
   var popupLastTick = 0;
   var popupOpen = false;
   var installGuideDlg = null;
+  var clipTimer = null;
+  var clipStep = 0;
+  var clipPlatform = 'ios';
 
   function $(id) { return document.getElementById(id); }
 
@@ -42,34 +44,43 @@
     return node;
   }
 
+  function svgEl(tag, attrs) {
+    var node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.keys(attrs || {}).forEach(function (k) { node.setAttribute(k, String(attrs[k])); });
+    return node;
+  }
+
   function safeGet(storage, key) {
     try { return storage.getItem(key); } catch (_) { return null; }
   }
   function safeSet(storage, key, val) {
     try { storage.setItem(key, val); } catch (_) {}
   }
+  function safeRemove(storage, key) {
+    try { storage.removeItem(key); } catch (_) {}
+  }
 
-  function isStandaloneMode() {
-    return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
-      window.navigator.standalone === true;
+  /* Strict check: TRUE ONLY when launched inside the actual Home Screen web app */
+  function isRunningInHomeScreenApp() {
+    var dmStandalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
+    var dmFullscreen = window.matchMedia && window.matchMedia('(display-mode: fullscreen)').matches;
+    var iosStandalone = window.navigator.standalone === true;
+    return Boolean(dmStandalone || dmFullscreen || iosStandalone);
   }
 
   function isIOS() {
-    return /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+    var ua = navigator.userAgent || '';
+    return /iPad|iPhone|iPod/.test(ua) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   }
 
-  function detectHomeScreenParam() {
-    try {
-      var params = new URLSearchParams(location.search);
-      if (params.get('homescreen') === '1' || isStandaloneMode()) {
-        safeSet(localStorage, STORAGE_INSTALLED, '1');
-      }
-    } catch (_) {}
+  function isAndroid() {
+    return /Android/i.test(navigator.userAgent || '');
   }
 
   function isHomeScreenActive() {
     if (!cfg.homeScreenEnabled) return false;
-    return isStandaloneMode() || safeGet(localStorage, STORAGE_INSTALLED) === '1';
+    return isRunningInHomeScreenApp();
   }
 
   function isNewsletterJoined() {
@@ -120,6 +131,9 @@
   }
 
   function bindInstallEvents() {
+    // Clear any legacy localStorage flag so 5% is strictly app-mode only
+    safeRemove(localStorage, STORAGE_LEGACY_INSTALLED);
+
     window.addEventListener('beforeinstallprompt', function (e) {
       e.preventDefault();
       deferredPrompt = e;
@@ -128,132 +142,349 @@
 
     window.addEventListener('appinstalled', function () {
       deferredPrompt = null;
-      safeSet(localStorage, STORAGE_INSTALLED, '1');
       if (window.AsaegAnalytics) window.AsaegAnalytics.track('link', 'pwa installed');
+      showInstalledOpenAppToast();
       emitChange();
-      updatePopupInstalledState();
     });
 
     if (window.matchMedia) {
       var mq = window.matchMedia('(display-mode: standalone)');
       var onChange = function (ev) {
-        if (ev.matches) {
-          safeSet(localStorage, STORAGE_INSTALLED, '1');
-          emitChange();
-        }
+        if (ev.matches) emitChange();
       };
       if (mq.addEventListener) mq.addEventListener('change', onChange);
     }
   }
 
   function syncInstallButtons() {
-    var standalone = isStandaloneMode();
-    var installed = isHomeScreenActive();
+    var inApp = isRunningInHomeScreenApp();
     var pct = Number(cfg.homeScreenPercent) || 5;
 
     var headerBtn = $('installAppBtn');
     if (headerBtn) {
-      if (standalone || !cfg.homeScreenEnabled) {
+      if (inApp || !cfg.homeScreenEnabled) {
         headerBtn.hidden = true;
       } else {
         headerBtn.hidden = false;
-        headerBtn.textContent = installed ? (pct + '% App Off') : ('Save ' + pct + '%');
-        headerBtn.setAttribute('aria-label', installed
-          ? (pct + '% home screen discount active on direct checkout')
-          : ('Add Asaeg-o to your home screen for ' + pct + '% off direct checkout'));
+        headerBtn.textContent = 'Save ' + pct + '%';
+        headerBtn.setAttribute('aria-label', 'Add Asaeg-o to your home screen to get ' + pct + '% off inside the app');
       }
     }
 
     var footerBtn = $('footerInstallBtn');
     if (footerBtn) {
-      if (standalone || !cfg.homeScreenEnabled) {
+      if (inApp || !cfg.homeScreenEnabled) {
         footerBtn.hidden = true;
       } else {
         footerBtn.hidden = false;
-        footerBtn.textContent = installed
-          ? (pct + '% home screen reward unlocked (direct store)')
-          : ('Add to Home Screen — ' + pct + '% off');
+        footerBtn.textContent = 'Add to Home Screen — ' + pct + '% off in app';
       }
     }
   }
 
-  function ensureInstallGuide() {
-    if (installGuideDlg) return installGuideDlg;
+  /* Brief non-blocking notice after Android/Chrome native install completes */
+  function showInstalledOpenAppToast() {
+    var pct = Number(cfg.homeScreenPercent) || 5;
+    var existing = $('pwaInstalledNotice');
+    if (existing) existing.remove();
+
+    var notice = make('div', 'pwa-installed-notice');
+    notice.id = 'pwaInstalledNotice';
+    notice.setAttribute('role', 'status');
+    var icon = make('img', 'pwa-notice-icon');
+    icon.src = '/apple-touch-icon.png';
+    icon.alt = '';
+    icon.width = 36;
+    icon.height = 36;
+    var copy = make('div', 'pwa-notice-copy');
+    copy.append(
+      make('strong', '', 'App added to your Home Screen'),
+      make('span', '', 'Open Asaeg-o from the new icon to unlock your ' + pct + '% direct-store discount automatically.')
+    );
+    var close = make('button', 'pp-close', '\u00d7');
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Dismiss notice');
+    close.addEventListener('click', function () { notice.remove(); });
+    notice.append(icon, copy, close);
+    document.body.appendChild(notice);
+    setTimeout(function () { if (notice.isConnected) notice.remove(); }, 9000);
+  }
+
+  /* ================= ANIMATED SHORT WALKTHROUGH CLIP (iPhone / Android) ================= */
+  function buildShareIconSvg() {
+    var svg = svgEl('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+    svg.appendChild(svgEl('path', { d: 'M12 3v12M8 7l4-4 4 4', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', fill: 'none' }));
+    svg.appendChild(svgEl('path', { d: 'M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', fill: 'none' }));
+    return svg;
+  }
+
+  function buildMoreDotsSvg() {
+    var svg = svgEl('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+    svg.appendChild(svgEl('circle', { cx: '12', cy: '5', r: '1.9', fill: 'currentColor' }));
+    svg.appendChild(svgEl('circle', { cx: '12', cy: '12', r: '1.9', fill: 'currentColor' }));
+    svg.appendChild(svgEl('circle', { cx: '12', cy: '19', r: '1.9', fill: 'currentColor' }));
+    return svg;
+  }
+
+  function buildPhoneClip(platform, pct) {
+    var frame = make('div', 'ig-phone');
+    frame.setAttribute('data-platform', platform);
+    frame.setAttribute('data-step', String(clipStep));
+
+    var notch = make('span', 'ig-notch');
+    notch.setAttribute('aria-hidden', 'true');
+
+    var screen = make('div', 'ig-screen');
+
+    // Top mini storefront preview inside the phone
+    var appHeader = make('div', 'ig-mini-top');
+    appHeader.appendChild(make('span', 'ig-mini-brand', 'Asaeg-o'));
+    var menuBtn = make('span', 'ig-mini-menu');
+    if (platform === 'android') {
+      menuBtn.appendChild(buildMoreDotsSvg());
+      menuBtn.appendChild(make('span', 'ig-tap-ring'));
+    }
+    appHeader.appendChild(menuBtn);
+
+    var miniBody = make('div', 'ig-mini-body');
+    miniBody.append(
+      make('span', 'ig-mini-line lg'),
+      make('span', 'ig-mini-line md'),
+      make('div', 'ig-mini-card')
+    );
+
+    // Bottom browser toolbar (Safari bar on iPhone)
+    var safariBar = make('div', 'ig-safari-bar');
+    if (platform === 'ios') {
+      safariBar.appendChild(make('span', 'ig-bar-glyph', '‹'));
+      safariBar.appendChild(make('span', 'ig-bar-glyph', '›'));
+      var shareBtn = make('span', 'ig-share-btn');
+      shareBtn.appendChild(buildShareIconSvg());
+      shareBtn.appendChild(make('span', 'ig-tap-ring'));
+      safariBar.appendChild(shareBtn);
+      safariBar.appendChild(make('span', 'ig-bar-glyph', '□'));
+    }
+
+    // Slide-up sheet (Step 2)
+    var sheet = make('div', 'ig-sheet');
+    var sheetHandle = make('span', 'ig-sheet-handle');
+    var sheetTitle = make('div', 'ig-sheet-head');
+    var sIcon = make('img', 'ig-sheet-icon');
+    sIcon.src = '/apple-touch-icon.png';
+    sIcon.alt = '';
+    sheetTitle.append(sIcon, make('span', '', 'Asaeg-o Store'));
+
+    var targetRow = make('div', 'ig-sheet-row is-target');
+    var plusBox = make('span', 'ig-plus-box', '+');
+    var rowLabel = make('span', '', platform === 'ios' ? 'Add to Home Screen' : 'Install app');
+    targetRow.append(plusBox, rowLabel, make('span', 'ig-tap-ring row-ring'));
+
+    var otherRow = make('div', 'ig-sheet-row');
+    otherRow.append(make('span', 'ig-dot-box'), make('span', 'ig-mini-line sm'));
+
+    sheet.append(sheetHandle, sheetTitle, otherRow, targetRow);
+
+    // Home Screen landing view (Step 3)
+    var homeScreen = make('div', 'ig-homescreen');
+    var grid = make('div', 'ig-icon-grid');
+    for (var i = 0; i < 6; i++) {
+      if (i === 4) {
+        var tile = make('div', 'ig-app-tile is-asaeg');
+        var appImg = make('img');
+        appImg.src = '/apple-touch-icon.png';
+        appImg.alt = 'Asaeg-o Home Screen icon';
+        tile.append(appImg, make('span', '', 'Asaeg-o'), make('span', 'ig-tap-ring icon-ring'));
+        grid.appendChild(tile);
+      } else {
+        var ghost = make('div', 'ig-app-tile is-ghost');
+        ghost.append(make('span', 'ig-ghost-sq'), make('span', 'ig-ghost-lbl'));
+        grid.appendChild(ghost);
+      }
+    }
+    var badge = make('div', 'ig-home-badge', 'Open from icon · ' + pct + '% off');
+    homeScreen.append(grid, badge);
+
+    screen.append(appHeader, miniBody, safariBar, sheet, homeScreen);
+    frame.append(notch, screen);
+    return frame;
+  }
+
+  function stepTextFor(platform, step, pct) {
+    if (platform === 'ios') {
+      if (step === 0) return { tag: 'Step 1 of 3', title: 'Tap the Share button', desc: 'Find the Share icon at the bottom of Safari.' };
+      if (step === 1) return { tag: 'Step 2 of 3', title: 'Tap “Add to Home Screen”', desc: 'Scroll down the sheet, choose “Add to Home Screen”, then tap Add.' };
+      return { tag: 'Step 3 of 3', title: 'Open from your new icon', desc: 'Launch Asaeg-o from the home screen app — your ' + pct + '% direct discount applies automatically.' };
+    }
+    if (step === 0) return { tag: 'Step 1 of 3', title: 'Tap the menu (⋮) button', desc: 'Open the top-right browser menu in Chrome.' };
+    if (step === 1) return { tag: 'Step 2 of 3', title: 'Tap “Install app” or “Add to Home screen”', desc: 'Confirm to place the Asaeg-o icon on your phone.' };
+    return { tag: 'Step 3 of 3', title: 'Open from your new icon', desc: 'Launch Asaeg-o from the home screen app — your ' + pct + '% direct discount applies automatically.' };
+  }
+
+  function stopClipLoop() {
+    if (clipTimer) {
+      clearInterval(clipTimer);
+      clipTimer = null;
+    }
+  }
+
+  function renderGuideContent() {
+    if (!installGuideDlg) return;
+    var pct = Number(cfg.homeScreenPercent) || 5;
+    var box = installGuideDlg.querySelector('.ig-content');
+    if (!box) return;
+
+    var tabs = box.querySelectorAll('.ig-plat-btn');
+    tabs.forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.platform === clipPlatform));
+    });
+
+    var stage = box.querySelector('.ig-clip-stage');
+    if (stage) {
+      var phone = stage.querySelector('.ig-phone');
+      if (!phone || phone.getAttribute('data-platform') !== clipPlatform) {
+        stage.replaceChildren(buildPhoneClip(clipPlatform, pct));
+      } else {
+        phone.setAttribute('data-step', String(clipStep));
+      }
+    }
+
+    var info = stepTextFor(clipPlatform, clipStep, pct);
+    var tagEl = box.querySelector('.ig-step-tag');
+    var titleEl = box.querySelector('.ig-step-title');
+    var descEl = box.querySelector('.ig-step-desc');
+    if (tagEl) tagEl.textContent = info.tag;
+    if (titleEl) titleEl.textContent = info.title;
+    if (descEl) descEl.textContent = info.desc;
+
+    var dots = box.querySelectorAll('.ig-dot');
+    dots.forEach(function (d, i) {
+      d.setAttribute('aria-selected', String(i === clipStep));
+    });
+  }
+
+  function startClipLoop() {
+    stopClipLoop();
+    var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) return;
+    clipTimer = setInterval(function () {
+      if (!installGuideDlg || !installGuideDlg.open) {
+        stopClipLoop();
+        return;
+      }
+      clipStep = (clipStep + 1) % 3;
+      renderGuideContent();
+    }, 2600);
+  }
+
+  function ensureInstallGuide(initialPlatform) {
+    clipPlatform = initialPlatform || (isAndroid() ? 'android' : 'ios');
+    clipStep = 0;
+
+    if (installGuideDlg) {
+      renderGuideContent();
+      return installGuideDlg;
+    }
+
+    var pct = Number(cfg.homeScreenPercent) || 5;
     var dlg = make('dialog', 'install-guide-dlg');
     dlg.id = 'installGuideDlg';
     dlg.setAttribute('aria-labelledby', 'installGuideTitle');
 
     var closeBtn = make('button', 'dlg-close', '\u00d7');
     closeBtn.type = 'button';
-    closeBtn.setAttribute('aria-label', 'Close install instructions');
+    closeBtn.setAttribute('aria-label', 'Close install guide');
     closeBtn.addEventListener('click', function () { dlg.close(); });
 
-    var box = make('div', 'install-guide-box');
-    var icon = make('img', 'install-guide-icon');
-    icon.src = '/apple-touch-icon.png';
-    icon.alt = 'Asaeg-o Store icon';
-    icon.width = 64;
-    icon.height = 64;
+    var box = make('div', 'install-guide-box ig-content');
 
-    var pct = Number(cfg.homeScreenPercent) || 5;
-    var title = make('h2', '', 'Add Asaeg-o to your Home Screen');
-    title.id = 'installGuideTitle';
-
+    var heading = make('h2', '', 'Add Asaeg-o to get ' + pct + '% off');
+    heading.id = 'installGuideTitle';
     var lead = make('p', 'install-guide-lead',
-      'Bookmark Asaeg-o like an app and unlock ' + pct + '% off every direct order on our store. Partner stores (eBay, Amazon, Walmart) are excluded.');
+      'Your ' + pct + '% direct-store discount activates automatically only when opened from your Home Screen icon. Partner stores are excluded.');
 
-    var steps = make('ol', 'install-guide-steps');
-    if (isIOS()) {
-      steps.append(
-        make('li', '', 'Tap the Share button at the bottom of Safari.'),
-        make('li', '', 'Scroll down and tap "Add to Home Screen".'),
-        make('li', '', 'Tap "Add" — open from the new icon to shop with ' + pct + '% off direct checkout.')
-      );
-    } else {
-      steps.append(
-        make('li', '', 'Open your browser menu (⋮ or Share).'),
-        make('li', '', 'Choose "Install app" or "Add to Home Screen".'),
-        make('li', '', 'Launch Asaeg-o from your home screen to apply ' + pct + '% off direct orders.')
-      );
-    }
-
-    var doneBtn = make('button', 'btn btn-primary btn-full', 'I added it — unlock ' + pct + '% off');
-    doneBtn.type = 'button';
-    doneBtn.addEventListener('click', function () {
-      safeSet(localStorage, STORAGE_INSTALLED, '1');
-      if (window.AsaegAnalytics) window.AsaegAnalytics.track('link', 'homescreen guide confirmed');
-      emitChange();
-      updatePopupInstalledState();
-      dlg.close();
+    // Platform toggle (iPhone / Android)
+    var platRow = make('div', 'ig-plat-row');
+    [['ios', 'iPhone / iPad'], ['android', 'Android']].forEach(function (pair) {
+      var b = make('button', 'ig-plat-btn', pair[1]);
+      b.type = 'button';
+      b.dataset.platform = pair[0];
+      b.setAttribute('aria-pressed', String(clipPlatform === pair[0]));
+      b.addEventListener('click', function () {
+        clipPlatform = pair[0];
+        clipStep = 0;
+        renderGuideContent();
+        startClipLoop();
+      });
+      platRow.appendChild(b);
     });
 
-    var note = make('p', 'install-guide-note', 'Valid on Asaeg-o direct checkout only.');
-    box.append(icon, title, lead, steps, doneBtn, note);
+    // Animated clip stage
+    var clipStage = make('div', 'ig-clip-stage');
+    clipStage.setAttribute('aria-label', 'Animated step-by-step installation guide');
+
+    // Step caption
+    var caption = make('div', 'ig-caption');
+    caption.append(
+      make('span', 'ig-step-tag', ''),
+      make('strong', 'ig-step-title', ''),
+      make('p', 'ig-step-desc', '')
+    );
+
+    // Step selector dots
+    var dotsRow = make('div', 'ig-dots');
+    dotsRow.setAttribute('role', 'tablist');
+    dotsRow.setAttribute('aria-label', 'Walkthrough steps');
+    ['1', '2', '3'].forEach(function (label, idx) {
+      var d = make('button', 'ig-dot', 'Step ' + label);
+      d.type = 'button';
+      d.setAttribute('role', 'tab');
+      d.setAttribute('aria-selected', String(idx === 0));
+      d.addEventListener('click', function () {
+        clipStep = idx;
+        renderGuideContent();
+        startClipLoop();
+      });
+      dotsRow.appendChild(d);
+    });
+
+    var note = make('p', 'install-guide-note',
+      'Opened in a regular browser tab? The ' + pct + '% discount will not show until you launch from the new Home Screen icon.');
+
+    box.append(heading, lead, platRow, clipStage, caption, dotsRow, note);
     dlg.append(closeBtn, box);
     dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+    dlg.addEventListener('close', stopClipLoop);
+
     document.body.appendChild(dlg);
     installGuideDlg = dlg;
+    renderGuideContent();
     return dlg;
   }
 
   async function triggerInstall() {
     if (window.AsaegAnalytics) window.AsaegAnalytics.track('link', 'pwa install clicked');
+
+    // Android / Chromium automatic native install prompt
     if (deferredPrompt) {
       try {
         deferredPrompt.prompt();
         var res = await deferredPrompt.userChoice;
         deferredPrompt = null;
         if (res && res.outcome === 'accepted') {
-          safeSet(localStorage, STORAGE_INSTALLED, '1');
-          emitChange();
-          updatePopupInstalledState();
+          showInstalledOpenAppToast();
         }
         return;
       } catch (_) {}
     }
-    ensureInstallGuide().showModal();
+
+    // iPhone / iPad animated short clip (or Android manual fallback if native prompt unavailable)
+    var targetPlatform = isIOS() ? 'ios' : (isAndroid() ? 'android' : 'ios');
+    var dlg = ensureInstallGuide(targetPlatform);
+    dlg.showModal();
+    startClipLoop();
   }
 
+  /* ================= 15% PARTNER NEWSLETTER SIGNUP ================= */
   function buildUnlockedBox(pct) {
     var box = make('div', 'promo-unlocked');
     var code = String(cfg.partnerCode || '').trim();
@@ -419,17 +650,6 @@
     popupRaf = requestAnimationFrame(tickPopupTimer);
   }
 
-  function updatePopupInstalledState() {
-    if (!popupEl) return;
-    var act = popupEl.querySelector('.pp-install-action');
-    if (!act) return;
-    var pct = Number(cfg.homeScreenPercent) || 5;
-    if (isHomeScreenActive()) {
-      act.textContent = pct + '% off active (direct store)';
-      act.disabled = true;
-    }
-  }
-
   function buildPopup() {
     if (popupEl) return popupEl;
     var directPct = Number(cfg.homeScreenPercent) || 5;
@@ -473,20 +693,19 @@
 
     var body = make('div', 'pp-body');
 
-    // Offer 1: Home Screen (5% Direct Only)
-    if (cfg.homeScreenEnabled && !isStandaloneMode()) {
+    // Offer 1: Home Screen (5% Direct Only inside actual Home Screen app)
+    if (cfg.homeScreenEnabled && !isRunningInHomeScreenApp()) {
       var directRow = make('div', 'pp-offer');
       var directCopy = make('div', 'pp-offer-copy');
       directCopy.append(
         make('strong', '', directPct + '% off Asaeg-o direct'),
-        make('span', '', 'Add to Home Screen. Direct store only — not partner stores.')
+        make('span', '', 'Applies only when launched from your Home Screen icon. Partner stores excluded.')
       );
-      var installBtn = make('button', 'btn btn-secondary pp-install-action',
-        isHomeScreenActive() ? (directPct + '% off active') : 'Add icon');
+      var installBtn = make('button', 'btn btn-secondary pp-install-action', 'Add icon');
       installBtn.type = 'button';
-      installBtn.disabled = isHomeScreenActive();
       installBtn.addEventListener('click', function () {
         pausePopupTimer();
+        closePopup(true);
         triggerInstall();
       });
       directRow.append(directCopy, installBtn);
@@ -553,7 +772,6 @@
 
     wrap.append(progress, head, body);
 
-    // Pause 7-second auto-close immediately on any genuine user interaction
     ['pointerenter', 'focusin', 'touchstart', 'pointerdown', 'keydown'].forEach(function (evt) {
       wrap.addEventListener(evt, pausePopupTimer, { passive: true });
     });
@@ -571,7 +789,7 @@
     if (!cfg.homeScreenEnabled && !cfg.partnerEnabled) return;
     if (document.body.classList.contains('is-admin')) return;
     if (safeGet(sessionStorage, SESSION_POPUP_SEEN) === '1') return;
-    if (isNewsletterJoined() && (isHomeScreenActive() || isStandaloneMode())) return;
+    if (isNewsletterJoined() && isRunningInHomeScreenApp()) return;
 
     setTimeout(function () {
       if (document.body.classList.contains('is-admin')) return;
@@ -623,14 +841,13 @@
     maybeOpenPopup();
   }
 
-  detectHomeScreenParam();
   registerServiceWorker();
   bindInstallEvents();
 
   window.AsaegPromos = {
     init: init,
     isHomeScreenActive: isHomeScreenActive,
-    isStandaloneMode: isStandaloneMode,
+    isStandaloneMode: isRunningInHomeScreenApp,
     isNewsletterJoined: isNewsletterJoined,
     getDirectDiscountPercent: getDirectDiscountPercent,
     getPartnerDiscountPercent: getPartnerDiscountPercent,
