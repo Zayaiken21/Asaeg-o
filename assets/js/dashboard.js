@@ -192,7 +192,65 @@
 
     fillSupport(s.support || {});
     fillPromos(s.promos || {});
+    fillCommerce(s.commerce || {});
     renderItemsTable();
+  }
+
+  function fillCommerce(c) {
+    if (!$('cm_taxEnabled')) return;
+    $('cm_taxEnabled').value = String(toBool(c.taxEnabled, true));
+    $('cm_taxRate').value = Number.isFinite(Number(c.taxRate)) ? Number(c.taxRate) : 8.875;
+    $('cm_taxLabel').value = c.taxLabel || 'Sales tax';
+    $('cm_taxOnShipping').value = String(toBool(c.taxOnShipping, false));
+    $('cm_freeThreshold').value = Number(c.freeShippingThreshold) > 0 ? Number(c.freeShippingThreshold) : '';
+
+    var rates = Array.isArray(c.shippingRates) ? c.shippingRates : [];
+    var std = rates.find(function (r) { return r && r.id === 'standard'; }) || { label: 'Standard', price: 7.95, eta: '3–5 business days' };
+    var exp = rates.find(function (r) { return r && r.id === 'express'; }) || { label: 'Express', price: 16.95, eta: '1–2 business days' };
+    var pkp = rates.find(function (r) { return r && r.id === 'pickup'; });
+
+    $('cm_stdLabel').value = std.label || 'Standard';
+    $('cm_stdPrice').value = std.price != null ? std.price : 7.95;
+    $('cm_stdEta').value = std.eta || '';
+    $('cm_expLabel').value = exp.label || 'Express';
+    $('cm_expPrice').value = exp.price != null ? exp.price : 16.95;
+    $('cm_expEta').value = exp.eta || '';
+    $('cm_pickupEnabled').value = String(pkp !== undefined ? Boolean(pkp) : true);
+    $('cm_pickupEta').value = (pkp && pkp.eta) || 'Free · Email pickup';
+  }
+
+  function readCommerce() {
+    if (!$('cm_taxEnabled')) return currentSettings.commerce || {};
+    var rates = [
+      {
+        id: 'standard',
+        label: $('cm_stdLabel').value.trim() || 'Standard',
+        price: Math.max(0, Number($('cm_stdPrice').value) || 0),
+        eta: $('cm_stdEta').value.trim() || '3–5 business days'
+      },
+      {
+        id: 'express',
+        label: $('cm_expLabel').value.trim() || 'Express',
+        price: Math.max(0, Number($('cm_expPrice').value) || 0),
+        eta: $('cm_expEta').value.trim() || '1–2 business days'
+      }
+    ];
+    if ($('cm_pickupEnabled').value === 'true') {
+      rates.push({
+        id: 'pickup',
+        label: 'Local Pickup',
+        price: 0,
+        eta: $('cm_pickupEta').value.trim() || 'Free · Email pickup'
+      });
+    }
+    return {
+      taxEnabled: $('cm_taxEnabled').value === 'true',
+      taxRate: Math.min(25, Math.max(0, Number($('cm_taxRate').value) || 0)),
+      taxLabel: $('cm_taxLabel').value.trim() || 'Sales tax',
+      taxOnShipping: $('cm_taxOnShipping').value === 'true',
+      freeShippingThreshold: Math.max(0, Number($('cm_freeThreshold').value) || 0),
+      shippingRates: rates
+    };
   }
 
   function fillPromos(p) {
@@ -233,6 +291,7 @@
     };
     settings.support = readSupport();
     settings.promos = readPromos();
+    settings.commerce = readCommerce();
     return settings;
   }
 
@@ -280,14 +339,27 @@
     };
   }
 
-  /* ---------- Customer Inbox & Promo Code Pings ---------- */
+  /* ---------- Customer Inbox, Orders & Promo Code Pings ---------- */
   var SIGNUP_MARKER = '[NEWSLETTER_SIGNUP]';
+  var ORDER_MARKER = '[ORDER] ';
   var promoRowsList = [];
+  var orderRowsList = [];
   var threads = {};
   var activeKey = null;
 
   function isNewsletterRow(row) {
     return String(row && row.message || '').indexOf(SIGNUP_MARKER) === 0;
+  }
+  function isOrderRow(row) {
+    return String(row && row.message || '').indexOf(ORDER_MARKER) === 0;
+  }
+  function parseOrder(row) {
+    try {
+      var raw = String(row.message || '').slice(ORDER_MARKER.length);
+      return JSON.parse(raw);
+    } catch (_) {
+      return { orderId: 'ORD-' + String(row.id || '').slice(0, 6).toUpperCase(), title: 'Order', sku: '', qty: 1, total: 0 };
+    }
   }
 
   function threadKey(row) {
@@ -326,8 +398,11 @@
 
     var now = new Date();
     var allRows = res.data || [];
+    orderRowsList = allRows.filter(isOrderRow);
     promoRowsList = allRows.filter(isNewsletterRow);
-    var supportRows = allRows.filter(function (row) { return !isNewsletterRow(row) && isLive(row, now); });
+    var supportRows = allRows.filter(function (row) {
+      return !isOrderRow(row) && !isNewsletterRow(row) && isLive(row, now);
+    });
 
     threads = groupThreads(supportRows);
     var keys = Object.keys(threads);
@@ -335,9 +410,191 @@
     else if (!activeKey || !threads[activeKey]) activeKey = keys[0];
 
     setMsg('msgsMsg', '', '');
+    renderOrders();
     renderThreads(now);
     renderThread(now);
     renderPromoQueue();
+  }
+
+  function orderStatusFor(row, ord) {
+    var map = currentSettings.orderStatuses || {};
+    return map[ord.orderId] || (row.handled ? 'shipped' : (ord.status || 'pending'));
+  }
+
+  function renderOrders() {
+    var statsHost = $('orderStats');
+    var tbody = $('orderRows');
+    if (!tbody || !statsHost) return;
+
+    var filter = ($('orderStatusFilter') && $('orderStatusFilter').value) || 'all';
+    var parsed = orderRowsList.map(function (row) {
+      var ord = parseOrder(row);
+      var status = orderStatusFor(row, ord);
+      return { row: row, ord: ord, status: status };
+    });
+
+    var pendingCount = parsed.filter(function (x) { return x.status === 'pending' || x.status === 'processing'; }).length;
+    var toFulfillCount = parsed.filter(function (x) { return x.status === 'processing'; }).length;
+    var shippedCount = parsed.filter(function (x) { return x.status === 'shipped' || x.status === 'delivered'; }).length;
+    var totalRev = parsed
+      .filter(function (x) { return x.status !== 'cancelled'; })
+      .reduce(function (sum, x) { return sum + (Number(x.ord.total) || 0); }, 0);
+
+    var navBadge = $('ordersNavBadge');
+    if (navBadge) {
+      navBadge.hidden = pendingCount === 0;
+      navBadge.textContent = String(pendingCount);
+    }
+    var topPing = $('ordersPingTop');
+    if (topPing) {
+      topPing.hidden = pendingCount === 0;
+      topPing.textContent = pendingCount + (pendingCount === 1 ? ' pending order' : ' pending orders');
+    }
+
+    statsHost.replaceChildren();
+    [
+      ['Pending payment', parsed.filter(function (x) { return x.status === 'pending'; }).length, ''],
+      ['To fulfill', toFulfillCount, toFulfillCount > 0 ? 'bad' : ''],
+      ['Shipped / done', shippedCount, shippedCount > 0 ? 'good' : ''],
+      ['Order total', '$' + totalRev.toFixed(2), totalRev > 0 ? 'good' : '']
+    ].forEach(function (pair) {
+      var box = document.createElement('div');
+      box.className = 'stat';
+      var lbl = document.createElement('div');
+      lbl.className = 'stat-label';
+      lbl.textContent = pair[0];
+      var num = document.createElement('div');
+      num.className = 'stat-num' + (pair[2] ? ' ' + pair[2] : '');
+      num.textContent = String(pair[1]);
+      box.append(lbl, num);
+      statsHost.appendChild(box);
+    });
+
+    tbody.replaceChildren();
+    var filtered = parsed.filter(function (x) { return filter === 'all' || x.status === filter; });
+    if (!filtered.length) {
+      var trE = document.createElement('tr');
+      var tdE = document.createElement('td');
+      tdE.colSpan = 7;
+      tdE.className = 'hint';
+      tdE.style.padding = '24px';
+      tdE.style.textAlign = 'center';
+      tdE.textContent = parsed.length ? 'No orders match this status filter.' : 'No orders placed yet. Storefront checkouts appear here permanently with full tax, shipping, and address details.';
+      trE.appendChild(tdE);
+      tbody.appendChild(trE);
+      return;
+    }
+
+    var statusLabels = [
+      ['pending', 'Pending payment'],
+      ['processing', 'To fulfill'],
+      ['shipped', 'Shipped'],
+      ['delivered', 'Delivered'],
+      ['cancelled', 'Cancelled']
+    ];
+
+    filtered.forEach(function (entry) {
+      var row = entry.row;
+      var ord = entry.ord;
+      var tr = document.createElement('tr');
+
+      var idTd = document.createElement('td');
+      var idStrong = document.createElement('div');
+      idStrong.className = 'mono';
+      idStrong.style.fontWeight = '600';
+      idStrong.textContent = ord.orderId || 'ORDER';
+      var idWhen = document.createElement('div');
+      idWhen.className = 'hint';
+      idWhen.textContent = formatNY(row.created_at);
+      idTd.append(idStrong, idWhen);
+
+      var custTd = document.createElement('td');
+      var cName = document.createElement('div');
+      cName.style.fontWeight = '600';
+      cName.textContent = row.name || 'Customer';
+      var cEmail = document.createElement('div');
+      cEmail.className = 'hint';
+      cEmail.textContent = row.email || '';
+      var cAddr = document.createElement('div');
+      cAddr.className = 'hint';
+      cAddr.style.maxWidth = '220px';
+      cAddr.textContent = (ord.shippingMethod ? ord.shippingMethod + ' · ' : '') + (ord.address || '—');
+      custTd.append(cName, cEmail, cAddr);
+
+      var itemTd = document.createElement('td');
+      var iTitle = document.createElement('div');
+      iTitle.textContent = (ord.qty || 1) + '× ' + (ord.title || 'Item');
+      var iMeta = document.createElement('div');
+      iMeta.className = 'hint mono';
+      iMeta.textContent = [
+        ord.sku ? 'SKU ' + ord.sku : '',
+        ord.shipping != null ? 'Ship $' + Number(ord.shipping).toFixed(2) : '',
+        ord.tax != null ? 'Tax $' + Number(ord.tax).toFixed(2) : '',
+        Number(ord.discount) > 0 ? '-$' + Number(ord.discount).toFixed(2) : ''
+      ].filter(Boolean).join(' · ');
+      itemTd.append(iTitle, iMeta);
+
+      var totalTd = cell('$' + (Number(ord.total) || 0).toFixed(2), 'num');
+      var payTd = cell(ord.paymentMethod === 'stripe' ? 'Stripe' : (ord.paymentMethod === 'paypal' ? 'PayPal' : 'Direct'));
+
+      var statusTd = document.createElement('td');
+      var sel = document.createElement('select');
+      sel.style.minHeight = '32px';
+      sel.style.padding = '4px 8px';
+      sel.style.fontSize = '12px';
+      sel.style.minWidth = '130px';
+      statusLabels.forEach(function (pair) {
+        var opt = document.createElement('option');
+        opt.value = pair[0];
+        opt.textContent = pair[1];
+        if (entry.status === pair[0]) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      sel.addEventListener('change', async function () {
+        var nextStatus = sel.value;
+        var map = Object.assign({}, currentSettings.orderStatuses || {});
+        map[ord.orderId] = nextStatus;
+        var handled = nextStatus === 'shipped' || nextStatus === 'delivered' || nextStatus === 'cancelled';
+        var sRes = await persistSettings(Object.assign({}, currentSettings, { orderStatuses: map }));
+        await sb.from('support_messages').update({ handled: handled }).eq('id', row.id);
+        if (sRes.error) setMsg('commerceMsg', 'Status update failed: ' + sRes.error.message, 'err');
+        else loadMessages();
+      });
+      statusTd.appendChild(sel);
+
+      var actTd = document.createElement('td');
+      var wrap = document.createElement('div');
+      wrap.className = 'row-actions';
+
+      var copyAddr = Object.assign(document.createElement('button'), { type: 'button', className: 'ghost small', textContent: 'Copy addr' });
+      copyAddr.addEventListener('click', function () {
+        var txt = [row.name, ord.address, row.email].filter(Boolean).join('\n');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(function () {
+            copyAddr.textContent = 'Copied';
+            setTimeout(function () { copyAddr.textContent = 'Copy addr'; }, 1600);
+          }).catch(function () {});
+        }
+      });
+
+      var mail = document.createElement('a');
+      mail.className = 'btn-link ghost small';
+      mail.href = 'mailto:' + encodeURIComponent(row.email || '') + '?subject=' + encodeURIComponent('Update on your Asaeg-o order ' + (ord.orderId || ''));
+      mail.textContent = 'Email';
+
+      var del = Object.assign(document.createElement('button'), { type: 'button', className: 'danger small', textContent: 'Delete' });
+      armDeleteButton(del, 'Delete', async function () {
+        var r = await sb.from('support_messages').delete().eq('id', row.id);
+        if (r.error) setMsg('commerceMsg', 'Delete failed: ' + r.error.message, 'err');
+        else loadMessages();
+      });
+
+      wrap.append(copyAddr, mail, del);
+      actTd.appendChild(wrap);
+
+      tr.append(idTd, custTd, itemTd, totalTd, payTd, statusTd, actTd);
+      tbody.appendChild(tr);
+    });
   }
 
   function extractSignupSource(msg) {
@@ -556,6 +813,18 @@
   }
 
   $('msgsRefresh').addEventListener('click', loadMessages);
+  if ($('ordersRefresh')) $('ordersRefresh').addEventListener('click', loadMessages);
+  if ($('orderStatusFilter')) $('orderStatusFilter').addEventListener('change', renderOrders);
+  if ($('commerceForm')) {
+    $('commerceForm').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      $('commerceSave').disabled = true;
+      var nextSettings = Object.assign({}, currentSettings, { commerce: readCommerce() });
+      var r = await persistSettings(nextSettings);
+      $('commerceSave').disabled = false;
+      setMsg('commerceMsg', r.error ? 'Save failed: ' + r.error.message : 'Tax & shipping rates saved.', r.error ? 'err' : 'ok');
+    });
+  }
   if ($('promosRefresh')) $('promosRefresh').addEventListener('click', loadMessages);
   if ($('promoSettingsForm')) {
     $('promoSettingsForm').addEventListener('submit', async function (e) {

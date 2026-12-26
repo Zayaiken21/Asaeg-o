@@ -419,23 +419,29 @@
     const tabs = $('pmTabs');
     tabs.replaceChildren();
     const modes = [];
-    if (m && m.modelUrl) modes.push(['3d', '3D View']);
-    if (m && m.spinFrames.length > 1) modes.push(['spin', '360° Spin']);
+    const has3dModel = Boolean(m && m.modelUrl);
+    if (has3dModel) modes.push(['3d', '3D View', false]);
+    if (m && m.spinFrames.length > 1) modes.push(['spin', '360° Spin', false]);
     const angleCount = (m && m.anglePhotos.length) ? m.anglePhotos.length + (item.image ? 1 : 0) : 0;
-    modes.push(['photo', angleCount > 1 ? 'Photos (' + angleCount + ')' : 'Photo']);
-    if (!(m && m.modelUrl)) modes.push(['3d', '3D View']);
+    modes.push(['photo', angleCount > 1 ? 'Photos (' + angleCount + ')' : 'Photo', false]);
+    if (!has3dModel) modes.push(['3d-off', '3D unavailable', true]);
 
-    modes.forEach(([key, label]) => {
-      const b = make('button', 'pm-tab', label);
+    modes.forEach(([key, label, isDisabled]) => {
+      const b = make('button', 'pm-tab' + (isDisabled ? ' is-unavailable' : ''), label);
       b.type = 'button';
       b.role = 'tab';
       b.dataset.mode = key;
       b.setAttribute('aria-selected', 'false');
-      b.addEventListener('click', () => mountDetailStage(item, key));
+      if (isDisabled) {
+        b.disabled = true;
+        b.title = '3D view is unavailable right now for this item.';
+      } else {
+        b.addEventListener('click', () => mountDetailStage(item, key));
+      }
       tabs.appendChild(b);
     });
 
-    const initialMode = (m && m.modelUrl) ? '3d' : ((m && m.spinFrames.length > 1) ? 'spin' : 'photo');
+    const initialMode = has3dModel ? '3d' : ((m && m.spinFrames.length > 1) ? 'spin' : 'photo');
     mountDetailStage(item, initialMode);
 
     $('pmMeta').textContent = [item.condition, platformLabel(item.platform), 'SKU ' + item.id].filter(Boolean).join(' · ');
@@ -513,7 +519,9 @@
       compareBox.hidden = true;
     }
 
-    $('productModal').showModal();
+    const pmDlg = $('productModal');
+    pmDlg.showModal();
+    pmDlg.scrollTop = 0;
   }
 
   function copyItemLink(item, btn) {
@@ -748,25 +756,180 @@
     });
   }
 
-  /* Guest-First Checkout */
-  function checkoutPricing(item) {
-    const promos = window.AsaegPromos;
-    const pct = promos ? promos.getDirectDiscountPercent() : 0;
-    const base = Number(item.price) || 0;
-    const finalPrice = pct > 0 ? promos.discountedPrice(base) : base;
-    const savings = Math.max(0, Math.round((base - finalPrice) * 100) / 100);
-    const code = promos ? promos.getHomeScreenCode() : 'HOME5';
-    return { base, pct, finalPrice, savings, code };
+  /* Guest-First Checkout with Taxes, Shipping Rates & Order Recording */
+  const ORDER_MARKER = '[ORDER] ';
+
+  function getCommerceConfig() {
+    const c = (state.store.commerce && typeof state.store.commerce === 'object') ? state.store.commerce : {};
+    const taxEnabled = c.taxEnabled !== false;
+    const taxRate = Number.isFinite(Number(c.taxRate)) && Number(c.taxRate) >= 0 ? Number(c.taxRate) : 8.875;
+    const taxLabel = String(c.taxLabel || 'Sales tax').trim() || 'Sales tax';
+    const taxOnShipping = c.taxOnShipping === true;
+    const freeThreshold = Number.isFinite(Number(c.freeShippingThreshold)) && Number(c.freeShippingThreshold) > 0
+      ? Number(c.freeShippingThreshold)
+      : 0;
+    const defaultRates = [
+      { id: 'standard', label: 'Standard', price: 7.95, eta: '3–5 business days' },
+      { id: 'express', label: 'Express', price: 16.95, eta: '1–2 business days' },
+      { id: 'pickup', label: 'Local Pickup', price: 0, eta: 'Free · Email pickup' }
+    ];
+    const rates = Array.isArray(c.shippingRates) && c.shippingRates.length
+      ? c.shippingRates
+          .map((r, i) => ({
+            id: String((r && r.id) || ('rate-' + i)),
+            label: String((r && r.label) || 'Shipping').trim(),
+            price: Math.max(0, Number(r && r.price) || 0),
+            eta: String((r && r.eta) || '').trim()
+          }))
+          .filter((r) => r.label)
+      : defaultRates;
+    return { taxEnabled, taxRate, taxLabel, taxOnShipping, freeThreshold, rates };
   }
 
-  function paypalUrl(item) {
+  let checkoutQty = 1;
+  let selectedShipId = 'standard';
+
+  function roundMoney(n) {
+    return Math.round((Number(n) || 0) * 100) / 100;
+  }
+
+  function checkoutPricing(item) {
+    const com = getCommerceConfig();
+    const maxQty = Math.max(1, Number(item.quantity) || 1);
+    const qty = Math.min(Math.max(1, checkoutQty), maxQty);
+    const unitPrice = Number(item.price) || 0;
+    const subtotal = roundMoney(unitPrice * qty);
+
+    const promos = window.AsaegPromos;
+    const pct = promos ? promos.getDirectDiscountPercent() : 0;
+    const discountedUnit = pct > 0 ? promos.discountedPrice(unitPrice) : unitPrice;
+    const discountedSubtotal = roundMoney(discountedUnit * qty);
+    const savings = Math.max(0, roundMoney(subtotal - discountedSubtotal));
+    const code = promos ? promos.getHomeScreenCode() : 'HOME5';
+
+    const shipOpt = com.rates.find((r) => r.id === selectedShipId) || com.rates[0];
+    const qualifiesFree = com.freeThreshold > 0 && discountedSubtotal >= com.freeThreshold && shipOpt.id === 'standard';
+    const shipping = qualifiesFree ? 0 : roundMoney(shipOpt.price);
+
+    const taxable = discountedSubtotal + (com.taxOnShipping ? shipping : 0);
+    const tax = com.taxEnabled && com.taxRate > 0 ? roundMoney(taxable * (com.taxRate / 100)) : 0;
+    const total = roundMoney(discountedSubtotal + shipping + tax);
+
+    return {
+      qty, maxQty, unitPrice, subtotal, pct, discountedSubtotal, savings, code,
+      shipOpt, shipping, qualifiesFree, freeThreshold: com.freeThreshold,
+      taxEnabled: com.taxEnabled, taxRate: com.taxRate, taxLabel: com.taxLabel, tax, total
+    };
+  }
+
+  function renderShippingOptions(item) {
+    const com = getCommerceConfig();
+    const box = $('shipOpts');
+    if (!box) return;
+    if (!com.rates.some((r) => r.id === selectedShipId)) selectedShipId = com.rates[0].id;
+
+    box.replaceChildren();
+    const promos = window.AsaegPromos;
+    const pct = promos ? promos.getDirectDiscountPercent() : 0;
+    const discUnit = pct > 0 ? promos.discountedPrice(Number(item.price) || 0) : (Number(item.price) || 0);
+    const discSub = roundMoney(discUnit * checkoutQty);
+
+    com.rates.forEach((rate) => {
+      const label = make('label', 'ship-opt');
+      const input = make('input');
+      input.type = 'radio';
+      input.name = 'shipMethod';
+      input.value = rate.id;
+      input.checked = rate.id === selectedShipId;
+      input.addEventListener('change', () => {
+        selectedShipId = rate.id;
+        refreshCheckoutTotals();
+      });
+      const isFree = rate.price === 0 || (com.freeThreshold > 0 && discSub >= com.freeThreshold && rate.id === 'standard');
+      const top = make('div', 'ship-opt-top');
+      top.append(make('span', '', rate.label), make('span', 'ship-opt-price', isFree ? 'Free' : money(rate.price)));
+      label.append(input, top);
+      if (rate.eta) label.append(make('span', 'ship-opt-sub', isFree && rate.price > 0 ? 'Free over ' + money(com.freeThreshold) : rate.eta));
+      box.appendChild(label);
+    });
+  }
+
+  function refreshCheckoutTotals() {
+    const item = state.selected;
+    if (!item) return;
     const pr = checkoutPricing(item);
+    checkoutQty = pr.qty;
+
+    if ($('sumQty')) $('sumQty').textContent = String(pr.qty);
+    if ($('qtyDec')) $('qtyDec').disabled = pr.qty <= 1;
+    if ($('qtyInc')) $('qtyInc').disabled = pr.qty >= pr.maxQty;
+
+    $('sumPrice').textContent = money(pr.subtotal);
+    if ($('sumShipLabel')) $('sumShipLabel').textContent = 'Shipping (' + pr.shipOpt.label + ')';
+    $('sumShip').textContent = pr.shipping === 0 ? 'Free' : money(pr.shipping);
+
+    const taxRow = $('sumTaxRow');
+    if (taxRow) {
+      taxRow.hidden = !(pr.taxEnabled && pr.taxRate > 0);
+      if (!taxRow.hidden) {
+        $('sumTaxLabel').textContent = pr.taxLabel + ' (' + pr.taxRate + '%)';
+        $('sumTax').textContent = money(pr.tax);
+      }
+    }
+
+    $('sumTotal').textContent = money(pr.total);
+    if ($('sumTopTotal')) $('sumTopTotal').textContent = money(pr.total);
+
+    const discRow = $('sumDiscountRow');
+    const codeNote = $('sumCodeNote');
+    if (discRow) {
+      discRow.hidden = !(pr.pct > 0 && pr.savings > 0);
+      if (!discRow.hidden) {
+        $('sumDiscountLabel').textContent = 'App reward (-' + pr.pct + '%)';
+        $('sumDiscountVal').textContent = '-' + money(pr.savings);
+      }
+    }
+    if (codeNote) {
+      codeNote.hidden = !(pr.pct > 0);
+      if (!codeNote.hidden) {
+        codeNote.textContent = 'Home screen reward code: ' + pr.code + ' · Direct Asaeg-o orders only.';
+      }
+    }
+
+    const freeHint = $('sumFreeShipHint');
+    if (freeHint) {
+      if (pr.freeThreshold > 0 && pr.discountedSubtotal < pr.freeThreshold && pr.shipOpt.id === 'standard') {
+        freeHint.hidden = false;
+        freeHint.textContent = 'Add ' + money(pr.freeThreshold - pr.discountedSubtotal) + ' for free standard shipping';
+      } else if (pr.qualifiesFree) {
+        freeHint.hidden = false;
+        freeHint.textContent = 'Free standard shipping unlocked';
+      } else {
+        freeHint.hidden = true;
+      }
+    }
+
+    const addrWrap = $('ckAddrWrap');
+    if (addrWrap) addrWrap.hidden = pr.shipOpt.id === 'pickup';
+
+    const goBtn = $('continue');
+    if (goBtn && !goBtn.disabled) {
+      goBtn.textContent = 'Pay ' + money(pr.total) + ' securely';
+    }
+    updateNext();
+  }
+
+  function paypalUrl(item, pr, orderId) {
     const params = new URLSearchParams({
       cmd: '_xclick',
       business: state.store.paypalBusiness,
-      item_name: pr.pct > 0 ? (item.title + ' (' + pr.pct + '% Home Screen Reward)') : item.title,
+      item_name: item.title + (pr.pct > 0 ? ' (' + pr.pct + '% App Reward)' : ''),
       item_number: item.id,
-      amount: pr.finalPrice.toFixed(2),
+      custom: orderId,
+      quantity: String(pr.qty),
+      amount: (pr.discountedSubtotal / pr.qty).toFixed(2),
+      shipping: pr.shipping.toFixed(2),
+      tax: pr.tax.toFixed(2),
       currency_code: state.store.currency || 'USD'
     });
     return 'https://www.paypal.com/cgi-bin/webscr?' + params.toString();
@@ -775,6 +938,7 @@
   function updateNext() {
     const choice = document.querySelector('input[name="pay"]:checked');
     const note = $('nextNote');
+    if (!note) return;
     note.replaceChildren();
     if (!choice) {
       note.textContent = 'Online checkout is temporarily unavailable for this item. Check our partner store links or contact Help.';
@@ -782,62 +946,54 @@
     }
     const pr = state.selected ? checkoutPricing(state.selected) : null;
     let text = choice.value === 'stripe'
-      ? "You will complete card payment on Stripe's encrypted checkout page."
-      : "You will log in or check out as a guest on PayPal's encrypted page.";
-    if (choice.value === 'stripe' && pr && pr.pct > 0) {
-      text += ' Enter promo code ' + pr.code + ' on Stripe if prompted to apply your ' + pr.pct + '% home screen reward.';
-    } else if (choice.value === 'paypal' && pr && pr.pct > 0) {
-      text += ' Your ' + pr.pct + '% home screen reward is already applied to the total.';
+      ? "You'll finish payment securely on Stripe."
+      : "You'll finish payment securely on PayPal (guest card OK).";
+    if (choice.value === 'stripe' && pr) {
+      text += ' Total with shipping & tax: ' + money(pr.total) + (pr.pct > 0 ? ' · Code: ' + pr.code : '') + '.';
+    } else if (choice.value === 'paypal' && pr) {
+      text += ' Exact subtotal, shipping & tax (' + money(pr.total) + ') carry over automatically.';
     }
-    note.append(make('strong', '', 'Next step: '), text);
+    note.append(make('strong', '', 'Next: '), text);
+  }
+
+  function setCkErr(text) {
+    const el = $('ckErr');
+    if (!el) return;
+    el.hidden = !text;
+    el.textContent = text || '';
   }
 
   function openCheckout(item) {
     if (window.AsaegAnalytics) window.AsaegAnalytics.track('buy', item.id);
     state.selected = item;
+    checkoutQty = 1;
     const stock = stockInfo(item.quantity);
-    const pr = checkoutPricing(item);
+    setCkErr('');
 
     const thumb = $('sumThumb');
     thumb.replaceChildren(makeProductImage(item, true));
 
     $('sumName').textContent = item.title;
     $('sumMeta').textContent = [item.condition, platformLabel(item.platform)].filter(Boolean).join(' · ');
-    $('sumPrice').textContent = money(pr.base);
-    $('sumTotal').textContent = money(pr.finalPrice);
-    const discRow = $('sumDiscountRow');
-    const codeNote = $('sumCodeNote');
-    if (discRow) {
-      discRow.hidden = !(pr.pct > 0 && pr.savings > 0);
-      if (!discRow.hidden) {
-        $('sumDiscountLabel').textContent = 'Home screen reward (-' + pr.pct + '%)';
-        $('sumDiscountVal').textContent = '-' + money(pr.savings);
-      }
-    }
-    if (codeNote) {
-      codeNote.hidden = !(pr.pct > 0);
-      if (!codeNote.hidden) {
-        codeNote.textContent = 'Home screen reward code: ' + pr.code + ' · Direct Asaeg-o checkout only (partner stores excluded).';
-      }
-    }
     $('sumStock').textContent = stock.text;
     $('sumItemId').textContent = 'SKU ' + item.id;
-    $('sumShip').textContent = state.store.shippingPolicy ? 'See policy in FAQ' : 'Confirmed at checkout';
+
+    renderShippingOptions(item);
 
     const options = [
       {
         value: 'stripe',
-        title: 'Card via Stripe',
-        desc: 'Visa, Mastercard, American Express, Apple Pay & Google Pay.',
+        title: 'Card · Stripe',
+        desc: 'Visa, Mastercard, Amex, Apple Pay & Google Pay.',
         ok: Boolean(item.stripeLink),
-        off: 'Card checkout unavailable for this item'
+        off: 'Card checkout unavailable'
       },
       {
         value: 'paypal',
         title: 'PayPal',
-        desc: 'PayPal balance, linked bank, or debit/credit card as guest.',
+        desc: 'Balance, bank, or card as guest.',
         ok: Boolean(state.store.paypalBusiness),
-        off: 'PayPal unavailable for this item'
+        off: 'PayPal unavailable'
       }
     ];
     const first = options.find((o) => o.ok);
@@ -858,19 +1014,109 @@
     });
 
     $('continue').disabled = !first;
-    updateNext();
-    $('checkout').showModal();
+    refreshCheckoutTotals();
+
+    const dlg = $('checkout');
+    dlg.showModal();
+    dlg.scrollTop = 0;
+  }
+
+  async function recordOrder(item, pr, paymentMethod, customer) {
+    const orderId = 'ORD-' + Date.now().toString(36).toUpperCase().slice(-6);
+    const payloadObj = {
+      orderId,
+      sku: String(item.id || '').slice(0, 48),
+      title: String(item.title || '').slice(0, 120),
+      qty: pr.qty,
+      unitPrice: pr.unitPrice,
+      subtotal: pr.subtotal,
+      discountPct: pr.pct,
+      discount: pr.savings,
+      shippingMethod: String(pr.shipOpt.label || '').slice(0, 40),
+      shipping: pr.shipping,
+      taxRate: pr.taxEnabled ? pr.taxRate : 0,
+      tax: pr.tax,
+      total: pr.total,
+      paymentMethod,
+      address: pr.shipOpt.id === 'pickup' ? 'Local Pickup' : String(customer.fullAddress || '').slice(0, 200),
+      status: 'pending'
+    };
+    const msg = ORDER_MARKER + JSON.stringify(payloadObj);
+    const row = {
+      name: customer.name.slice(0, 120),
+      email: customer.email.slice(0, 200),
+      message: msg,
+      page_url: String(location.href || '').slice(0, 500),
+      forward_email: true
+    };
+    try {
+      const c = await getClient();
+      if (c) await c.from('support_messages').insert(row);
+    } catch {
+      /* never block payment redirect on transient log failure */
+    }
+    return orderId;
   }
 
   function setupCheckout() {
-    $('continue').addEventListener('click', () => {
+    if ($('qtyDec')) {
+      $('qtyDec').addEventListener('click', () => {
+        if (!state.selected || checkoutQty <= 1) return;
+        checkoutQty -= 1;
+        renderShippingOptions(state.selected);
+        refreshCheckoutTotals();
+      });
+    }
+    if ($('qtyInc')) {
+      $('qtyInc').addEventListener('click', () => {
+        if (!state.selected) return;
+        const maxQty = Math.max(1, Number(state.selected.quantity) || 1);
+        if (checkoutQty >= maxQty) return;
+        checkoutQty += 1;
+        renderShippingOptions(state.selected);
+        refreshCheckoutTotals();
+      });
+    }
+
+    $('continue').addEventListener('click', async () => {
       const choice = document.querySelector('input[name="pay"]:checked');
       if (!choice || !state.selected) return;
-      if (window.AsaegAnalytics) window.AsaegAnalytics.track('checkout', choice.value + ' | ' + state.selected.id);
+      const pr = checkoutPricing(state.selected);
+
+      const name = ($('ckName').value || '').trim();
+      const email = ($('ckEmail').value || '').trim();
+      const address = ($('ckAddress').value || '').trim();
+      const city = ($('ckCity').value || '').trim();
+      const stateVal = ($('ckState').value || '').trim();
+      const zip = ($('ckZip').value || '').trim();
+
+      if (!name) { setCkErr('Please enter your full name.'); $('ckName').focus(); return; }
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setCkErr('Please enter a valid email for your receipt.'); $('ckEmail').focus(); return; }
+      if (pr.shipOpt.id !== 'pickup' && (!address || !city || !zip)) {
+        setCkErr('Please enter your shipping address, city, and ZIP code.');
+        if (!address) $('ckAddress').focus();
+        else if (!city) $('ckCity').focus();
+        else $('ckZip').focus();
+        return;
+      }
+
+      setCkErr('');
+      const btn = $('continue');
+      btn.disabled = true;
+      btn.textContent = 'Preparing secure checkout...';
+
+      const fullAddress = [address, [city, stateVal].filter(Boolean).join(', '), zip].filter(Boolean).join(' · ');
+      const orderId = await recordOrder(state.selected, pr, choice.value, { name, email, fullAddress });
+
+      if (window.AsaegAnalytics) {
+        window.AsaegAnalytics.track('checkout', choice.value + ' | ' + state.selected.id + ' | $' + pr.total.toFixed(2));
+      }
+
       window.location.href = choice.value === 'stripe'
         ? state.selected.stripeLink
-        : paypalUrl(state.selected);
+        : paypalUrl(state.selected, pr, orderId);
     });
+
     $('cancel').addEventListener('click', () => $('checkout').close());
     $('closeBtn').addEventListener('click', () => $('checkout').close());
     $('checkout').addEventListener('click', (e) => { if (e.target === $('checkout')) $('checkout').close(); });

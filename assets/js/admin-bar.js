@@ -219,10 +219,26 @@
     var top = el('div', 'ai-msg-top');
     top.append(el('time', '', formatNY(row.created_at)), el('span', 'ai-state', row.handled ? 'Handled' : 'Open'));
 
-    var isPing = String(row.message || '').indexOf('[NEWSLETTER_SIGNUP]') === 0;
-    var text = el('p', 'ai-text', isPing ? 'Newsletter signup — send 15% partner promo code.' : (row.message || ''));
+    var rawMsg = String(row.message || '');
+    var isOrder = rawMsg.indexOf('[ORDER] ') === 0;
+    var isPing = rawMsg.indexOf('[NEWSLETTER_SIGNUP]') === 0;
+    var labelText = rawMsg;
+    var footText = timeLeft(row, now);
+    if (isOrder) {
+      try {
+        var o = JSON.parse(rawMsg.slice(8));
+        labelText = 'Order ' + (o.orderId || '') + ': ' + (o.qty || 1) + '× ' + (o.title || 'Item') + ' — $' + (Number(o.total) || 0).toFixed(2);
+      } catch (_) {
+        labelText = 'New storefront order';
+      }
+      footText = 'Open Dashboard → Orders';
+    } else if (isPing) {
+      labelText = 'Newsletter signup — send 15% partner promo code.';
+      footText = 'Promo code ping';
+    }
+    var text = el('p', 'ai-text', labelText);
     var actions = el('div', 'ai-actions');
-    actions.appendChild(el('span', 'ai-expiry', isPing ? 'Promo code ping' : timeLeft(row, now)));
+    actions.appendChild(el('span', 'ai-expiry', footText));
 
     if ((row.message || '').length > LONG_MESSAGE) {
       text.classList.add('is-clamped');

@@ -61,15 +61,15 @@
   }
   </script>
 
-  <link rel="stylesheet" href="assets/css/site.css?v=20261226i">
+  <link rel="stylesheet" href="assets/css/site.css?v=20261226j">
   <script src="assets/js/config.js?v=20261226a" defer></script>
   <script src="assets/js/support.js?v=20261226a" defer></script>
   <script src="assets/js/analytics.js?v=20261226a" defer></script>
-  <script src="assets/js/admin-bar.js?v=20261226g" defer></script>
+  <script src="assets/js/admin-bar.js?v=20261226j" defer></script>
   <script src="assets/js/promos.js?v=20261226i" defer></script>
   <script src="assets/js/spin-viewer.js?v=20261226f" defer></script>
   <script type="module" src="assets/js/viewer3d.js?v=20261226f"></script>
-  <script src="assets/js/store.js?v=20261226g" defer></script>
+  <script src="assets/js/store.js?v=20261226j" defer></script>
   <script src="assets/js/resin.js?v=20261226b" defer></script>
 
   <!-- Initial structured data (enriched dynamically with live products in store.js) -->
@@ -545,29 +545,40 @@
     </div>
   </dialog>
 
-  <!-- ===================== CHECKOUT DIALOG (GUEST-FIRST) ===================== -->
-  <dialog id="checkout" aria-labelledby="checkoutTitle">
+  <!-- ===================== CHECKOUT DIALOG (GUEST-FIRST, TAXES & SHIPPING) ===================== -->
+  <dialog id="checkout" class="checkout-dialog" aria-labelledby="checkoutTitle">
+    <button class="dlg-close" type="button" id="closeBtn" aria-label="Close checkout">&times;</button>
     <div class="pay">
       <div class="pay-summary">
         <h2 id="checkoutTitle">Order summary</h2>
         <div class="pay-item">
           <div class="thumb" id="sumThumb"></div>
-          <div>
+          <div class="pay-item-copy">
             <div class="name" id="sumName"></div>
             <div class="sub" id="sumMeta"></div>
+            <div class="qty-row">
+              <span class="qty-label">Qty</span>
+              <div class="qty-stepper" role="group" aria-label="Quantity">
+                <button type="button" id="qtyDec" aria-label="Decrease quantity">&minus;</button>
+                <span class="mono-num" id="sumQty">1</span>
+                <button type="button" id="qtyInc" aria-label="Increase quantity">+</button>
+              </div>
+              <span class="pay-stock-inline" id="sumStock"></span>
+            </div>
           </div>
+          <div class="pay-item-total mono-num" id="sumTopTotal"></div>
         </div>
         <div class="lines">
-          <div><span>Item price</span><span class="mono-num" id="sumPrice"></span></div>
+          <div><span>Subtotal</span><span class="mono-num" id="sumPrice"></span></div>
           <div class="sum-discount" id="sumDiscountRow" hidden><span id="sumDiscountLabel">Home screen reward (-5%)</span><span class="mono-num" id="sumDiscountVal"></span></div>
-          <div><span>Quantity</span><span class="mono-num">1</span></div>
-          <div><span>Shipping</span><span id="sumShip">Confirmed by provider</span></div>
+          <div><span id="sumShipLabel">Shipping</span><span class="mono-num" id="sumShip"></span></div>
+          <div id="sumTaxRow"><span id="sumTaxLabel">Sales tax</span><span class="mono-num" id="sumTax">$0.00</span></div>
           <div class="total"><span>Total</span><span class="mono-num" id="sumTotal"></span></div>
         </div>
         <p class="sum-code-note" id="sumCodeNote" hidden></p>
         <div class="pay-detail">
-          <span id="sumStock"></span>
           <span class="mono-num" id="sumItemId"></span>
+          <span class="pay-free-hint" id="sumFreeShipHint" hidden></span>
         </div>
         <div class="pay-summary-badges">
           <span>256-bit SSL Encrypted</span>
@@ -576,12 +587,38 @@
         </div>
       </div>
 
-      <form method="dialog" class="pay-choice" id="checkoutForm">
-        <button class="dlg-close" type="button" id="closeBtn" aria-label="Close checkout">&times;</button>
-        <h2>Choose how to pay</h2>
-        <p class="lead">Guest checkout enabled—no account required. Select your preferred provider below.</p>
-        <div class="methods" role="radiogroup" aria-labelledby="checkoutTitle" id="opts"></div>
+      <form method="dialog" class="pay-choice" id="checkoutForm" novalidate>
+        <h2>Checkout details</h2>
+
+        <div class="ck-block">
+          <span class="ck-label">Delivery method</span>
+          <div class="ship-opts" role="radiogroup" aria-label="Shipping method" id="shipOpts"></div>
+        </div>
+
+        <div class="ck-block">
+          <span class="ck-label">Contact &amp; shipping</span>
+          <div class="ck-grid">
+            <input id="ckName" type="text" required autocomplete="name" placeholder="Full name" aria-label="Full name">
+            <input id="ckEmail" type="email" required autocomplete="email" placeholder="Email for receipt" aria-label="Email address">
+          </div>
+          <div class="ck-addr-wrap" id="ckAddrWrap">
+            <input id="ckAddress" type="text" autocomplete="street-address" placeholder="Street address" aria-label="Street address">
+            <div class="ck-grid-3">
+              <input id="ckCity" type="text" autocomplete="address-level2" placeholder="City" aria-label="City">
+              <input id="ckState" type="text" autocomplete="address-level1" placeholder="State" maxlength="20" aria-label="State">
+              <input id="ckZip" type="text" autocomplete="postal-code" placeholder="ZIP" maxlength="16" aria-label="ZIP code">
+            </div>
+          </div>
+        </div>
+
+        <div class="ck-block">
+          <span class="ck-label">Payment method</span>
+          <div class="methods" role="radiogroup" aria-labelledby="checkoutTitle" id="opts"></div>
+        </div>
+
         <div class="next" id="nextNote"></div>
+        <p class="ck-err" id="ckErr" role="alert" hidden></p>
+
         <div class="pay-actions">
           <button class="btn btn-primary pay-go" type="button" id="continue">Continue to secure checkout</button>
           <button class="pay-back" type="button" id="cancel">Back to items</button>

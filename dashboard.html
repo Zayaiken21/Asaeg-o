@@ -30,7 +30,7 @@
   <script src="assets/js/spin-viewer.js?v=20261226f" defer></script>
   <script type="module" src="assets/js/viewer3d.js?v=20261226f"></script>
   <script src="assets/js/studio-builder.js?v=20261226f" defer></script>
-  <script src="assets/js/dashboard.js?v=20261226g" defer></script>
+  <script src="assets/js/dashboard.js?v=20261226j" defer></script>
 
   <style>
     :root {
@@ -762,6 +762,11 @@
           <svg viewBox="0 0 24 24"><path d="M4 19h16M7 15v-4M12 15V7M17 15v-2"/></svg>
           Visitors
         </a>
+        <a href="#orders">
+          <svg viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></svg>
+          Orders
+          <span class="nav-ping" id="ordersNavBadge" hidden>0</span>
+        </a>
         <a href="#inbox">
           <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
           Inbox
@@ -799,6 +804,7 @@
       <header class="topbar">
         <div class="breadcrumb">Asaeg-o / <strong id="topSectionTitle">Visitors &amp; Analytics</strong></div>
         <div class="topbar-actions">
+          <a class="top-ping-link" href="#orders" id="ordersPingTop" hidden>0 pending orders</a>
           <a class="top-ping-link" href="#promos" id="promoPingTop" hidden>0 promo pings</a>
           <button class="ghost small" type="button" id="refreshAllBtn">Refresh data</button>
         </div>
@@ -862,6 +868,110 @@
           <h3 class="sub-head">Recent activity</h3>
           <p class="hint">Latest 25 storefront events (Eastern time).</p>
           <div class="table-wrap" id="recent"></div>
+        </section>
+
+        <!-- B1b. Orders & Fulfillment + Taxes & Shipping Settings -->
+        <section class="panel" id="orders" aria-labelledby="ordersTitle">
+          <div class="panel-head">
+            <div>
+              <h2 id="ordersTitle">Orders &amp; fulfillment</h2>
+              <p class="hint">Orders placed from your storefront appear here permanently so you can verify payment, pack, and ship them.</p>
+            </div>
+            <div class="controls-inline">
+              <select id="orderStatusFilter" aria-label="Filter orders by status">
+                <option value="all">All orders</option>
+                <option value="pending">Pending payment</option>
+                <option value="processing">To fulfill</option>
+                <option value="shipped">Shipped</option>
+                <option value="delivered">Delivered</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+              <button class="ghost small" type="button" id="ordersRefresh">Refresh orders</button>
+            </div>
+          </div>
+
+          <div class="stats" id="orderStats" style="grid-template-columns: repeat(4, minmax(0, 1fr));"></div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Order / When</th>
+                  <th>Customer &amp; ship to</th>
+                  <th>Item</th>
+                  <th class="num">Total</th>
+                  <th>Payment</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="orderRows"></tbody>
+            </table>
+          </div>
+
+          <h3 class="form-section-title">Taxes &amp; shipping rates</h3>
+          <form id="commerceForm">
+            <div class="grid3">
+              <div class="field">
+                <label for="cm_taxEnabled">Collect sales tax</label>
+                <select id="cm_taxEnabled"><option value="true">Enabled</option><option value="false">Disabled</option></select>
+              </div>
+              <div class="field">
+                <label for="cm_taxRate">Tax rate (%)</label>
+                <input id="cm_taxRate" type="number" step="0.001" min="0" max="25" value="8.875">
+              </div>
+              <div class="field">
+                <label for="cm_taxLabel">Tax line label</label>
+                <input id="cm_taxLabel" placeholder="Sales tax" maxlength="40">
+              </div>
+              <div class="field">
+                <label for="cm_taxOnShipping">Tax shipping cost too?</label>
+                <select id="cm_taxOnShipping"><option value="false">No (items only)</option><option value="true">Yes (items + shipping)</option></select>
+              </div>
+              <div class="field">
+                <label for="cm_freeThreshold">Free standard shipping over ($)</label>
+                <input id="cm_freeThreshold" type="number" step="0.01" min="0" placeholder="0 = disabled">
+              </div>
+            </div>
+
+            <div class="grid3" style="margin-top: 14px;">
+              <div class="field">
+                <label for="cm_stdLabel">Standard label / rate ($)</label>
+                <div style="display:flex;gap:6px;">
+                  <input id="cm_stdLabel" placeholder="Standard" style="flex:1.2;">
+                  <input id="cm_stdPrice" type="number" step="0.01" min="0" placeholder="7.95" style="flex:0.8;">
+                </div>
+              </div>
+              <div class="field">
+                <label for="cm_stdEta">Standard ETA</label>
+                <input id="cm_stdEta" placeholder="3–5 business days">
+              </div>
+              <div class="field">
+                <label for="cm_expLabel">Express label / rate ($)</label>
+                <div style="display:flex;gap:6px;">
+                  <input id="cm_expLabel" placeholder="Express" style="flex:1.2;">
+                  <input id="cm_expPrice" type="number" step="0.01" min="0" placeholder="16.95" style="flex:0.8;">
+                </div>
+              </div>
+              <div class="field">
+                <label for="cm_expEta">Express ETA</label>
+                <input id="cm_expEta" placeholder="1–2 business days">
+              </div>
+              <div class="field">
+                <label for="cm_pickupEnabled">Offer Local Pickup ($0)</label>
+                <select id="cm_pickupEnabled"><option value="true">Yes</option><option value="false">No</option></select>
+              </div>
+              <div class="field">
+                <label for="cm_pickupEta">Pickup note</label>
+                <input id="cm_pickupEta" placeholder="Free · Email pickup">
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" id="commerceSave">Save tax &amp; shipping rates</button>
+            </div>
+            <div class="msg" id="commerceMsg" role="status"></div>
+          </form>
         </section>
 
         <!-- B2. Customer Inbox -->
