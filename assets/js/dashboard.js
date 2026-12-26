@@ -1,20 +1,15 @@
 /* =====================================================================
-   dashboard.js: admin sign-in and store manager
-   1. Setup and helpers
-   2. Views and admin check
-   3. Sign in and sign out
-   4. Store settings (text and featured items)
-   5. Customer support settings
-   6. Customer messages inbox (admins only, one thread per customer)
-   7. Items (add, edit, delete, photos)
-   8. Visitors (analytics, New York time)
-   9. Start-up
-   Requires: config.js (window.ASAEG_CONFIG), Supabase JS, dashboard.html IDs
+   dashboard.js — Executive Admin Console Logic
+   Full Supabase compatibility with zero schema migrations:
+   - Existing `products` columns preserved identically
+   - Partner storefront URLs stored in `store_settings.settings.storeLinks`
+   - Per-SKU eBay/Amazon/Walmart offers stored in `store_settings.settings.marketplaceOffers`
+   - Inline confirmation buttons replace native confirm() dialogs
+   - Inline SVG Daily Visits bar chart from live `site_events`
    ===================================================================== */
 (function () {
   'use strict';
 
-  /* ---------- 1. Setup and helpers ---------- */
   var CONFIG = window.ASAEG_CONFIG || {};
   var sb = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey);
   var BUCKET = CONFIG.productImageBucket || 'product-images';
@@ -25,12 +20,17 @@
   var INBOX_LIMIT = 100;
   var INBOX_REFRESH_MS = 60000;
 
+  var currentSettings = {};
+  var allProducts = [];
+  var entering = false;
+
   function $(id) { return document.getElementById(id); }
 
-  function setMsg(id, text, isError) {
+  function setMsg(id, text, tone) {
     var el = $(id);
-    el.textContent = text;
-    el.classList.toggle('err', Boolean(isError));
+    if (!el) return;
+    el.textContent = text || '';
+    el.className = 'msg' + (tone === 'err' ? ' err' : tone === 'ok' ? ' ok' : '');
   }
 
   function toBool(v, fallback) {
@@ -41,25 +41,53 @@
 
   function cell(text, className) {
     var td = document.createElement('td');
-    td.textContent = text || '';
+    td.textContent = text == null ? '' : String(text);
     if (className) td.className = className;
     return td;
   }
 
-  /* ---------- 2. Views and admin check ---------- */
+  function armDeleteButton(btn, label, onConfirm) {
+    var armed = false;
+    var timer = null;
+    btn.addEventListener('click', function () {
+      if (!armed) {
+        armed = true;
+        btn.textContent = 'Confirm?';
+        btn.classList.add('armed');
+        timer = setTimeout(function () {
+          armed = false;
+          btn.textContent = label;
+          btn.classList.remove('armed');
+        }, 4000);
+        return;
+      }
+      clearTimeout(timer);
+      onConfirm();
+    });
+  }
+
+  /* ---------- Views & Sidebar Highlight ---------- */
   function show(view) {
     $('loginView').classList.toggle('hidden', view !== 'login');
     $('adminView').classList.toggle('hidden', view !== 'admin');
-    $('logout').classList.toggle('hidden', view !== 'admin');
-    $('dashNav').classList.toggle('hidden', view !== 'admin');
   }
 
-  // Links such as dashboard.html#visitors are followed before the admin
-  // sections exist, so jump to the section again once they are shown.
   function scrollToHash() {
     var id = decodeURIComponent(location.hash.slice(1));
     var target = id && document.getElementById(id);
     if (target) target.scrollIntoView({ block: 'start' });
+  }
+
+  function setupNavHighlight() {
+    var links = Array.from(document.querySelectorAll('#dashNav a'));
+    var titleEl = $('topSectionTitle');
+    links.forEach(function (link) {
+      link.addEventListener('click', function () {
+        links.forEach(function (l) { l.classList.remove('is-active'); });
+        link.classList.add('is-active');
+        if (titleEl) titleEl.textContent = link.textContent.trim();
+      });
+    });
   }
 
   function isAdminView() {
@@ -71,10 +99,6 @@
     return !res.error && Boolean(res.data);
   }
 
-  var entering = false;
-
-  // Shows the admin tools when the signed-in account is an admin. A guard stops
-  // the sign-in form and the auth listener from loading the data twice.
   async function enterIfAdmin() {
     if (entering) return;
     entering = true;
@@ -82,7 +106,6 @@
       var session = (await sb.auth.getSession()).data.session;
       if (session && await isAdmin(session.user)) {
         show('admin');
-        scrollToHash();
         await Promise.all([loadSettings(), loadMessages(), loadRows(), loadVisitors()]);
         scrollToHash();
       } else {
@@ -94,20 +117,20 @@
     }
   }
 
-  /* ---------- 3. Sign in and sign out ---------- */
+  /* ---------- Auth ---------- */
   $('loginForm').addEventListener('submit', async function (e) {
     e.preventDefault();
     $('loginBtn').disabled = true;
-    setMsg('loginMsg', 'Signing in...', false);
+    setMsg('loginMsg', 'Signing in...', '');
     var res = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
     $('password').value = '';
     $('loginBtn').disabled = false;
     if (res.error || !res.data.user || !(await isAdmin(res.data.user))) {
       await sb.auth.signOut();
-      setMsg('loginMsg', 'Sign-in failed, or this account is not an admin.', true);
+      setMsg('loginMsg', 'Sign-in failed, or this account does not have admin access.', 'err');
       return;
     }
-    setMsg('loginMsg', '', false);
+    setMsg('loginMsg', '', '');
     enterIfAdmin();
   });
 
@@ -116,37 +139,76 @@
     show('login');
   });
 
-  /* ---------- 4. Store settings ---------- */
+  $('copyStoreUrl').addEventListener('click', function () {
+    var url = location.origin + '/';
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(url).then(function () {
+        $('copyStoreUrl').textContent = 'Copied link';
+        setTimeout(function () { $('copyStoreUrl').textContent = 'Copy store link'; }, 2000);
+      }).catch(function () {});
+    }
+  });
+
+  $('refreshAllBtn').addEventListener('click', async function () {
+    $('refreshAllBtn').disabled = true;
+    $('refreshAllBtn').textContent = 'Refreshing...';
+    await Promise.all([loadSettings(), loadMessages(), loadRows(), loadVisitors()]);
+    $('refreshAllBtn').disabled = false;
+    $('refreshAllBtn').textContent = 'Refresh data';
+  });
+
+  /* ---------- Store Settings & Partner Storefronts ---------- */
   async function loadSettings() {
     var res = await sb.from('store_settings').select('settings').eq('id', 1).maybeSingle();
-    if (res.error) { setMsg('settingsMsg', 'Could not load settings: ' + res.error.message, true); return; }
+    if (res.error) { setMsg('settingsMsg', 'Could not load settings: ' + res.error.message, 'err'); return; }
     var s = (res.data && res.data.settings) || {};
+    currentSettings = s;
+
     SETTING_FIELDS.forEach(function (k) { $('s_' + k).value = s[k] || ''; });
     $('s_featured').value = Array.isArray(s.featured) ? s.featured.join(', ') : '';
+
+    var links = s.storeLinks || {};
+    $('sl_ebay').value = links.ebay || '';
+    $('sl_amazon').value = links.amazon || '';
+    $('sl_walmart').value = links.walmart || '';
+    $('sl_disclosure').value = links.disclosure || '';
+
     fillSupport(s.support || {});
+    renderItemsTable();
   }
 
   function readSettings() {
-    var settings = {};
+    var settings = Object.assign({}, currentSettings);
     SETTING_FIELDS.forEach(function (k) { settings[k] = $('s_' + k).value.trim(); });
     settings.featured = $('s_featured').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+    settings.storeLinks = {
+      ebay: $('sl_ebay').value.trim(),
+      amazon: $('sl_amazon').value.trim(),
+      walmart: $('sl_walmart').value.trim(),
+      disclosure: $('sl_disclosure').value.trim()
+    };
     settings.support = readSupport();
     return settings;
+  }
+
+  async function persistSettings(nextSettings) {
+    var res = await sb.from('store_settings').upsert({
+      id: 1,
+      settings: nextSettings,
+      updated_at: new Date().toISOString()
+    });
+    if (!res.error) currentSettings = nextSettings;
+    return res;
   }
 
   $('settingsForm').addEventListener('submit', async function (e) {
     e.preventDefault();
     $('settingsSave').disabled = true;
-    var res = await sb.from('store_settings').upsert({
-      id: 1,
-      settings: readSettings(),
-      updated_at: new Date().toISOString()
-    });
+    var res = await persistSettings(readSettings());
     $('settingsSave').disabled = false;
-    setMsg('settingsMsg', res.error ? 'Save failed: ' + res.error.message : 'Settings saved. The store updates on the next visit.', Boolean(res.error));
+    setMsg('settingsMsg', res.error ? 'Save failed: ' + res.error.message : 'All settings saved successfully.', res.error ? 'err' : 'ok');
   });
 
-  /* ---------- 5. Customer support settings ---------- */
   function fillSupport(sp) {
     $('sp_enabled').value = String(toBool(sp.enabled, true));
     $('sp_side').value = sp.side === 'left' ? 'left' : 'right';
@@ -160,7 +222,6 @@
   }
 
   function readSupport() {
-    var whatsapp = $('sp_whatsapp').value.replace(/[^0-9]/g, '');
     return {
       enabled: $('sp_enabled').value === 'true',
       side: $('sp_side').value === 'left' ? 'left' : 'right',
@@ -169,16 +230,12 @@
       hours: $('sp_hours').value.trim(),
       email: $('sp_email').value.trim(),
       phone: $('sp_phone').value.trim(),
-      whatsapp: whatsapp,
+      whatsapp: $('sp_whatsapp').value.replace(/[^0-9]/g, ''),
       showForm: $('sp_showForm').value === 'true'
     };
   }
 
-  /* ---------- 6. Customer messages inbox (admins only) ----------
-     Each customer is one thread, so you see every conversation side by side.
-     This is a read-and-manage view: there is no reply box here. Replies go
-     out from your own email. Visitors' messages are kept for 24 hours unless
-     the sender asked for an email copy. */
+  /* ---------- Customer Inbox ---------- */
   var threads = {};
   var activeKey = null;
 
@@ -186,7 +243,6 @@
     return String(row.email || '').trim().toLowerCase() || String(row.id);
   }
 
-  // Input rows arrive newest first, so each thread's messages stay newest first.
   function groupThreads(rows) {
     var map = {};
     rows.forEach(function (row) {
@@ -207,7 +263,7 @@
     if (ms <= 0) return 'Expired';
     var hours = Math.floor(ms / 3600000);
     var minutes = Math.floor((ms % 3600000) / 60000);
-    return 'Deleted in ' + hours + 'h ' + minutes + 'm';
+    return 'Expires in ' + hours + 'h ' + minutes + 'm';
   }
 
   async function loadMessages() {
@@ -215,7 +271,7 @@
       .select('*')
       .order('created_at', { ascending: false })
       .limit(INBOX_LIMIT);
-    if (res.error) { setMsg('msgsMsg', 'Could not load messages: ' + res.error.message, true); return; }
+    if (res.error) { setMsg('msgsMsg', 'Could not load messages: ' + res.error.message, 'err'); return; }
 
     var now = new Date();
     threads = groupThreads(res.data.filter(function (row) { return isLive(row, now); }));
@@ -223,7 +279,7 @@
     if (!keys.length) activeKey = null;
     else if (!activeKey || !threads[activeKey]) activeKey = keys[0];
 
-    setMsg('msgsMsg', keys.length ? '' : 'No customer messages right now.', false);
+    setMsg('msgsMsg', '', '');
     renderThreads(now);
     renderThread(now);
   }
@@ -231,12 +287,18 @@
   function renderThreads(now) {
     var list = $('threads');
     list.replaceChildren();
-    Object.keys(threads).forEach(function (key) {
+    var keys = Object.keys(threads);
+    if (!keys.length) {
+      var empty = document.createElement('li');
+      empty.className = 'empty-state';
+      empty.textContent = 'No active customer messages.';
+      list.appendChild(empty);
+      return;
+    }
+    keys.forEach(function (key) {
       var t = threads[key];
       var latest = t.messages[0];
       var open = t.messages.filter(function (m) { return !m.handled; }).length;
-      var count = t.messages.length + (t.messages.length === 1 ? ' message' : ' messages');
-
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'thread-btn';
@@ -247,14 +309,14 @@
       name.textContent = t.name;
       var meta = document.createElement('span');
       meta.className = 'thread-meta';
-      meta.textContent = [t.email, count, open + ' open', timeLeft(latest, now)].filter(Boolean).join(' | ');
+      meta.textContent = [t.email, open + ' open', timeLeft(latest, now)].filter(Boolean).join(' · ');
 
       btn.append(name, meta);
       btn.addEventListener('click', function () {
         activeKey = key;
-        var current = new Date();
-        renderThreads(current);
-        renderThread(current);
+        var cur = new Date();
+        renderThreads(cur);
+        renderThread(cur);
       });
       var li = document.createElement('li');
       li.appendChild(btn);
@@ -269,12 +331,15 @@
     if (!t) {
       $('threadTitle').textContent = 'No conversation selected';
       $('threadMeta').textContent = '';
+      var empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.textContent = 'Messages sent through the storefront Help widget appear here.';
+      chat.appendChild(empty);
       return;
     }
     $('threadTitle').textContent = t.name;
-    $('threadMeta').textContent = t.email + ' | Oldest first | Reply from your own email';
+    $('threadMeta').textContent = t.email + ' · Reply directly from your email client';
     t.messages.slice().reverse().forEach(function (row) { chat.appendChild(buildBubble(row, now)); });
-    chat.scrollTop = chat.scrollHeight;
   }
 
   function buildBubble(row, now) {
@@ -299,50 +364,43 @@
     foot.className = 'bubble-foot';
     var details = document.createElement('span');
     details.className = 'bubble-details';
-    details.textContent = timeLeft(row, now) + (row.page_url ? ' | from a store page' : '');
-    var toggle = Object.assign(document.createElement('button'), {
-      type: 'button', className: 'ghost', textContent: row.handled ? 'Reopen' : 'Mark handled'
-    });
-    toggle.addEventListener('click', function () { setHandled(row, !row.handled); });
-    var del = Object.assign(document.createElement('button'), { type: 'button', className: 'danger', textContent: 'Delete' });
-    del.addEventListener('click', function () { removeMessage(row); });
+    details.textContent = timeLeft(row, now);
+    foot.appendChild(details);
 
-    // Long messages start collapsed to three lines, with a button to show the rest.
-    var moreBtn = null;
     if ((row.message || '').length > 160) {
       body.classList.add('is-clamped');
-      moreBtn = Object.assign(document.createElement('button'), {
-        type: 'button', className: 'ghost', textContent: 'Show full message'
-      });
-      moreBtn.addEventListener('click', function () {
+      var more = Object.assign(document.createElement('button'), { type: 'button', className: 'ghost small', textContent: 'Show full' });
+      more.addEventListener('click', function () {
         var collapsed = body.classList.toggle('is-clamped');
-        moreBtn.textContent = collapsed ? 'Show full message' : 'Show less';
+        more.textContent = collapsed ? 'Show full' : 'Show less';
       });
+      foot.appendChild(more);
     }
 
-    foot.append(details);
-    if (moreBtn) foot.append(moreBtn);
+    var toggle = Object.assign(document.createElement('button'), {
+      type: 'button', className: 'ghost small', textContent: row.handled ? 'Reopen' : 'Mark handled'
+    });
+    toggle.addEventListener('click', async function () {
+      var res = await sb.from('support_messages').update({ handled: !row.handled }).eq('id', row.id);
+      if (res.error) setMsg('msgsMsg', 'Update failed: ' + res.error.message, 'err');
+      else loadMessages();
+    });
+
+    var del = Object.assign(document.createElement('button'), { type: 'button', className: 'danger small', textContent: 'Delete' });
+    armDeleteButton(del, 'Delete', async function () {
+      var res = await sb.from('support_messages').delete().eq('id', row.id);
+      if (res.error) setMsg('msgsMsg', 'Delete failed: ' + res.error.message, 'err');
+      else loadMessages();
+    });
+
     foot.append(toggle, del);
     item.append(head, body, foot);
     return item;
   }
 
-  async function setHandled(row, handled) {
-    var res = await sb.from('support_messages').update({ handled: handled }).eq('id', row.id);
-    if (res.error) { setMsg('msgsMsg', 'Update failed: ' + res.error.message, true); return; }
-    loadMessages();
-  }
-
-  async function removeMessage(row) {
-    if (!confirm('Delete this message from ' + (row.email || 'this sender') + '? This cannot be undone.')) return;
-    var res = await sb.from('support_messages').delete().eq('id', row.id);
-    if (res.error) { setMsg('msgsMsg', 'Delete failed: ' + res.error.message, true); return; }
-    loadMessages();
-  }
-
   $('msgsRefresh').addEventListener('click', loadMessages);
 
-  /* ---------- 7. Items ---------- */
+  /* ---------- Inventory Items + Multi-Marketplace Offers ---------- */
   function itemPayload(imageUrl) {
     return {
       sku: $('sku').value.trim(),
@@ -361,12 +419,27 @@
     };
   }
 
+  function readOfferForSku() {
+    var cleanPrice = function (id) {
+      var v = $(id).value.trim();
+      return v === '' ? null : Number(v);
+    };
+    return {
+      ebayUrl: $('affiliate_url').value.trim(),
+      ebayPrice: cleanPrice('ebay_price'),
+      amazonUrl: $('amazon_url').value.trim(),
+      amazonPrice: cleanPrice('amazon_price'),
+      walmartUrl: $('walmart_url').value.trim(),
+      walmartPrice: cleanPrice('walmart_price')
+    };
+  }
+
   function resetItemForm() {
     $('productForm').reset();
     $('editId').value = '';
-    $('formTitle').textContent = 'Add an item';
+    $('formTitle').textContent = 'Add inventory item';
     $('saveBtn').textContent = 'Add item';
-    setMsg('formMsg', '', false);
+    setMsg('formMsg', '', '');
   }
 
   async function uploadPhoto() {
@@ -385,58 +458,134 @@
   $('productForm').addEventListener('submit', async function (e) {
     e.preventDefault();
     var id = $('editId').value;
+    var sku = $('sku').value.trim();
     $('saveBtn').disabled = true;
-    setMsg('formMsg', 'Saving...', false);
+    setMsg('formMsg', 'Saving item...', '');
     try {
       var imageUrl = await uploadPhoto();
       var res = id
         ? await sb.from('products').update(itemPayload(imageUrl)).eq('id', id)
         : await sb.from('products').insert(itemPayload(imageUrl));
       if (res.error) throw res.error;
+
+      // Save multi-marketplace offers in store_settings.settings.marketplaceOffers[sku]
+      var offersMap = Object.assign({}, currentSettings.marketplaceOffers || {});
+      var offerData = readOfferForSku();
+      var hasOffer = offerData.ebayUrl || offerData.amazonUrl || offerData.walmartUrl ||
+        offerData.ebayPrice !== null || offerData.amazonPrice !== null || offerData.walmartPrice !== null;
+      if (hasOffer) offersMap[sku] = offerData;
+      else delete offersMap[sku];
+
+      var nextSettings = Object.assign({}, currentSettings, { marketplaceOffers: offersMap });
+      var sRes = await persistSettings(nextSettings);
+      if (sRes.error) throw sRes.error;
+
       resetItemForm();
-      setMsg('formMsg', id ? 'Item updated.' : 'Item added.', false);
-      loadRows();
+      setMsg('formMsg', id ? 'Item and partner offers updated.' : 'Item added to store.', 'ok');
+      await loadRows();
     } catch (err) {
-      setMsg('formMsg', 'Error: ' + err.message, true);
+      setMsg('formMsg', 'Error: ' + err.message, 'err');
     } finally {
       $('saveBtn').disabled = false;
     }
   });
 
   async function loadRows() {
-    var tbody = $('rows');
-    tbody.replaceChildren();
     var res = await sb.from('products').select('*').order('created_at', { ascending: false });
-    if (res.error) { setMsg('formMsg', 'Could not load items: ' + res.error.message, true); return; }
-    res.data.forEach(function (row) { tbody.appendChild(buildItemRow(row)); });
+    if (res.error) { setMsg('formMsg', 'Could not load items: ' + res.error.message, 'err'); return; }
+    allProducts = res.data || [];
+    renderItemsTable();
   }
 
-  function buildItemRow(row) {
-    var tr = document.createElement('tr');
-    var pic = document.createElement('td');
-    if (row.image_url) {
-      var img = document.createElement('img');
-      img.className = 'thumb';
-      img.src = row.image_url;
-      img.alt = '';
-      img.loading = 'lazy';
-      pic.appendChild(img);
-    }
-    tr.appendChild(pic);
-    [row.sku, row.title, '$' + Number(row.price).toFixed(2), row.quantity, row.published ? 'Yes' : 'No']
-      .forEach(function (v) { tr.appendChild(cell(String(v))); });
+  function partnerSummary(row) {
+    var offers = (currentSettings.marketplaceOffers && currentSettings.marketplaceOffers[row.sku]) || {};
+    var names = [];
+    if (offers.ebayUrl || row.affiliate_url) names.push('eBay');
+    if (offers.amazonUrl) names.push('Amazon');
+    if (offers.walmartUrl) names.push('Walmart');
+    return names.length ? names.join(' · ') : 'Direct only';
+  }
 
-    var actions = document.createElement('td');
-    var edit = Object.assign(document.createElement('button'), { type: 'button', className: 'ghost', textContent: 'Edit' });
-    edit.addEventListener('click', function () { fillItemForm(row); });
-    var del = Object.assign(document.createElement('button'), { type: 'button', className: 'danger', textContent: 'Delete' });
-    del.addEventListener('click', function () { removeItem(row); });
-    actions.append(edit, del);
-    tr.appendChild(actions);
-    return tr;
+  function renderItemsTable() {
+    var tbody = $('rows');
+    tbody.replaceChildren();
+    var q = ($('itemSearch').value || '').trim().toLowerCase();
+    var filter = $('itemFilter').value || 'all';
+
+    var list = allProducts.filter(function (row) {
+      if (filter === 'live' && !row.published) return false;
+      if (filter === 'hidden' && row.published) return false;
+      if (filter === 'out' && Number(row.quantity) > 0) return false;
+      if (q && [row.sku, row.title, row.condition, row.platform].join(' ').toLowerCase().indexOf(q) === -1) return false;
+      return true;
+    });
+
+    $('itemsCount').textContent = list.length + ' of ' + allProducts.length + (allProducts.length === 1 ? ' item' : ' items');
+
+    if (!list.length) {
+      var tr = document.createElement('tr');
+      var td = document.createElement('td');
+      td.colSpan = 8;
+      td.className = 'hint';
+      td.style.padding = '24px';
+      td.style.textAlign = 'center';
+      td.textContent = allProducts.length ? 'No items match your filter.' : 'No items yet. Add your first item above.';
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+
+    list.forEach(function (row) {
+      var tr = document.createElement('tr');
+      var pic = document.createElement('td');
+      if (row.image_url) {
+        var img = document.createElement('img');
+        img.className = 'thumb';
+        img.src = row.image_url;
+        img.alt = '';
+        img.referrerPolicy = 'no-referrer';
+        img.loading = 'lazy';
+        img.onerror = function () {
+          var fb = document.createElement('div');
+          fb.className = 'thumb-fallback';
+          fb.textContent = (row.title || 'A').charAt(0).toUpperCase();
+          if (img.parentNode) img.parentNode.replaceChild(fb, img);
+        };
+        pic.appendChild(img);
+      } else {
+        var fb = document.createElement('div');
+        fb.className = 'thumb-fallback';
+        fb.textContent = (row.title || 'A').charAt(0).toUpperCase();
+        pic.appendChild(fb);
+      }
+      tr.appendChild(pic);
+      tr.appendChild(cell(row.sku, 'mono'));
+      tr.appendChild(cell(row.title));
+      tr.appendChild(cell('$' + Number(row.price).toFixed(2), 'num'));
+      tr.appendChild(cell(row.quantity, 'num'));
+      tr.appendChild(cell(partnerSummary(row)));
+      tr.appendChild(cell(row.published ? 'Live' : 'Hidden', row.published ? 'tone-good' : ''));
+
+      var actions = document.createElement('td');
+      var wrap = document.createElement('div');
+      wrap.className = 'row-actions';
+      var edit = Object.assign(document.createElement('button'), { type: 'button', className: 'ghost small', textContent: 'Edit' });
+      edit.addEventListener('click', function () { fillItemForm(row); });
+      var del = Object.assign(document.createElement('button'), { type: 'button', className: 'danger small', textContent: 'Delete' });
+      armDeleteButton(del, 'Delete', async function () {
+        var res = await sb.from('products').delete().eq('id', row.id);
+        if (res.error) setMsg('formMsg', 'Delete failed: ' + res.error.message, 'err');
+        else loadRows();
+      });
+      wrap.append(edit, del);
+      actions.appendChild(wrap);
+      tr.appendChild(actions);
+      tbody.appendChild(tr);
+    });
   }
 
   function fillItemForm(row) {
+    var offers = (currentSettings.marketplaceOffers && currentSettings.marketplaceOffers[row.sku]) || {};
     $('editId').value = row.id;
     $('sku').value = row.sku;
     $('title').value = row.title;
@@ -446,85 +595,65 @@
     $('platform').value = row.platform || 'Other';
     $('image_url').value = row.image_url || '';
     $('source_url').value = row.source_url || '';
-    $('affiliate_url').value = row.affiliate_url || '';
+    $('affiliate_url').value = offers.ebayUrl || row.affiliate_url || '';
+    $('ebay_price').value = offers.ebayPrice != null ? offers.ebayPrice : '';
+    $('amazon_url').value = offers.amazonUrl || '';
+    $('amazon_price').value = offers.amazonPrice != null ? offers.amazonPrice : '';
+    $('walmart_url').value = offers.walmartUrl || '';
+    $('walmart_price').value = offers.walmartPrice != null ? offers.walmartPrice : '';
     $('stripe_link').value = row.stripe_link || '';
     $('published').value = String(row.published);
     $('description').value = row.description || '';
     $('imageFile').value = '';
     $('formTitle').textContent = 'Edit ' + row.sku;
     $('saveBtn').textContent = 'Save changes';
-    setMsg('formMsg', '', false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setMsg('formMsg', '', '');
+    $('items').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  async function removeItem(row) {
-    if (!confirm('Delete ' + row.sku + '? This cannot be undone.')) return;
-    var res = await sb.from('products').delete().eq('id', row.id);
-    if (res.error) { setMsg('formMsg', 'Delete failed: ' + res.error.message, true); return; }
-    loadRows();
-  }
+  $('itemSearch').addEventListener('input', renderItemsTable);
+  $('itemFilter').addEventListener('change', renderItemsTable);
 
-  /* ---------- 8. Visitors (analytics, New York time) ---------- */
-
-  // Targets that decide green (strong) and red (weak) numbers.
-  // Change these to match your goals.
+  /* ---------- Visitors & Analytics + SVG Bar Chart ---------- */
   var TARGETS = { visitsPerDay: 5, clicksPerDay: 2, avgSeconds: 60 };
+  var NY_ZONE = 'America/New_York';
+  var nyDayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: NY_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
+  var nyStampFormat = new Intl.DateTimeFormat('en-US', { timeZone: NY_ZONE, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  var dayLabelFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
+  var shortDayFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'numeric', day: 'numeric' });
+  var KIND_LABELS = {
+    view: 'Page view', section: 'Section read', time: 'Time on page', link: 'Link / referral click',
+    buy: 'Buy click', checkout: 'Checkout started', support: 'Support message'
+  };
+  var SOURCE_LABELS = { direct: 'Direct', internal: 'Internal' };
+  var CLICK_KINDS = ['link', 'buy', 'checkout', 'support'];
 
-  // Returns 'good' at or above goodAt, 'bad' below lowBelow, otherwise no tone.
   function toneFor(value, goodAt, lowBelow) {
     if (value >= goodAt) return 'good';
     if (value < lowBelow) return 'bad';
     return '';
   }
-  var NY_ZONE = 'America/New_York';
-  var nyDayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: NY_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
-  var nyStampFormat = new Intl.DateTimeFormat('en-US', {
-    timeZone: NY_ZONE, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'
-  });
-  var dayLabelFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
-  var KIND_LABELS = {
-    view: 'Page view', section: 'Section read', time: 'Time on section', link: 'Link click',
-    buy: 'Buy click', checkout: 'Checkout started', support: 'Support message'
-  };
-  var SECTION_LABELS = {
-    top: 'Top of page', storefront: 'Storefront', 'Every item has a story': 'Our story', 'Featured items': 'Featured items',
-    how: 'How it works', shop: 'Shop', faq: 'Questions', 'Store': 'Store'
-  };
-  var SOURCE_LABELS = { direct: 'Direct (typed or bookmarked)', internal: 'Inside the store' };
-  function kindLabel(kind) { return KIND_LABELS[kind] || kind; }
-  function sectionLabel(name) { return SECTION_LABELS[name] || name; }
-  function sourceLabel(name) { return SOURCE_LABELS[name] || name; }
-  function dayLabel(ymd) { return dayLabelFormat.format(new Date(ymd + 'T12:00:00Z')); }
-  function count(n) { return typeof n === 'number' ? n.toLocaleString('en-US') : String(n); }
-  var EVENT_ROW_LIMIT = 5000;
-  var SERVER_ROW_CAP = 1000;   // the database returns at most this many rows per request by default
-  var CLICK_KINDS = ['link', 'buy', 'checkout', 'support'];
-
-  function formatNY(value) {
-    var d = new Date(value);
-    return isNaN(d) ? '' : nyStampFormat.format(d);
-  }
-
-  function durationText(total) {
-    var s = Math.round(total);
-    return Math.floor(s / 60) + 'm ' + (s % 60) + 's';
-  }
-
+  function formatNY(value) { var d = new Date(value); return isNaN(d) ? '' : nyStampFormat.format(d); }
+  function durationText(total) { var s = Math.round(total); return Math.floor(s / 60) + 'm ' + (s % 60) + 's'; }
   function tally(list, keyFn) {
     var map = {};
-    list.forEach(function (item) {
-      var key = keyFn(item);
-      map[key] = (map[key] || 0) + 1;
-    });
+    list.forEach(function (item) { var k = keyFn(item); map[k] = (map[k] || 0) + 1; });
     return map;
   }
-
   function topEntries(map, limit) {
-    return Object.keys(map)
-      .map(function (key) { return [key, map[key]]; })
-      .sort(function (a, b) { return b[1] - a[1]; })
-      .slice(0, limit);
+    return Object.keys(map).map(function (k) { return [k, map[k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, limit);
   }
+  function nyMidnightFor(ymd) {
+    var guess = new Date(ymd + 'T00:00:00Z');
+    var parts = new Intl.DateTimeFormat('en-US', { timeZone: NY_ZONE, hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }).formatToParts(guess);
+    var hour = Number(parts.find(function (p) { return p.type === 'hour'; }).value);
+    var minute = Number(parts.find(function (p) { return p.type === 'minute'; }).value);
+    var shownMinutes = hour * 60 + minute;
+    var offsetMinutes = shownMinutes >= 720 ? shownMinutes - 1440 : shownMinutes;
+    return new Date(guess.getTime() - offsetMinutes * 60000).toISOString();
+  }
+  function nyTodayYmd() { return nyDayFormat.format(new Date()); }
+  function nextDayYmd(ymd) { return new Date(new Date(ymd + 'T00:00:00Z').getTime() + 86400000).toISOString().slice(0, 10); }
 
   function renderStats(pairs) {
     var host = $('stats');
@@ -532,53 +661,106 @@
     pairs.forEach(function (pair) {
       var box = document.createElement('div');
       box.className = 'stat';
-      var num = document.createElement('div');
-      num.className = 'stat-num' + (pair[2] ? ' ' + pair[2] : '');
-      num.textContent = count(pair[1]);
       var label = document.createElement('div');
       label.className = 'stat-label';
       label.textContent = pair[0];
-      box.append(num, label);
+      var num = document.createElement('div');
+      num.className = 'stat-num' + (pair[2] ? ' ' + pair[2] : '');
+      num.textContent = typeof pair[1] === 'number' ? pair[1].toLocaleString('en-US') : String(pair[1]);
+      box.append(label, num);
       host.appendChild(box);
     });
   }
 
-  function renderTable(id, headers, rows) {
+  function renderDailyChart(series) {
+    var host = $('dailyChart');
+    host.replaceChildren();
+    if (!series.length) return;
+    var max = Math.max.apply(null, series.map(function (d) { return d.count; }).concat([1]));
+    var svgNS = 'http://www.w3.org/2000/svg';
+    var w = 680;
+    var h = 148;
+    var padX = 20;
+    var padTop = 16;
+    var padBot = 28;
+    var chartW = w - padX * 2;
+    var chartH = h - padTop - padBot;
+    var barGap = 8;
+    var barW = Math.max(8, (chartW - barGap * (series.length - 1)) / series.length);
+
+    var svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+    svg.setAttribute('class', 'bar-chart');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', 'Daily visits chart');
+
+    var baseline = document.createElementNS(svgNS, 'line');
+    baseline.setAttribute('x1', String(padX));
+    baseline.setAttribute('x2', String(w - padX));
+    baseline.setAttribute('y1', String(padTop + chartH));
+    baseline.setAttribute('y2', String(padTop + chartH));
+    baseline.setAttribute('stroke', '#E2E8F0');
+    svg.appendChild(baseline);
+
+    series.forEach(function (d, idx) {
+      var x = padX + idx * (barW + barGap);
+      var bh = Math.max(d.count > 0 ? 4 : 1, (d.count / max) * chartH);
+      var y = padTop + chartH - bh;
+
+      var rect = document.createElementNS(svgNS, 'rect');
+      rect.setAttribute('x', x.toFixed(1));
+      rect.setAttribute('y', y.toFixed(1));
+      rect.setAttribute('width', barW.toFixed(1));
+      rect.setAttribute('height', bh.toFixed(1));
+      rect.setAttribute('rx', '4');
+      rect.setAttribute('fill', d.count > 0 ? '#1D4ED8' : '#E2E8F0');
+      var title = document.createElementNS(svgNS, 'title');
+      title.textContent = d.label + ': ' + d.count + ' visits';
+      rect.appendChild(title);
+      svg.appendChild(rect);
+
+      var tx = document.createElementNS(svgNS, 'text');
+      tx.setAttribute('x', (x + barW / 2).toFixed(1));
+      tx.setAttribute('y', String(h - 8));
+      tx.setAttribute('text-anchor', 'middle');
+      tx.setAttribute('fill', '#64748B');
+      tx.setAttribute('font-size', '10');
+      tx.setAttribute('font-family', 'IBM Plex Mono, monospace');
+      tx.textContent = shortDayFormat.format(new Date(d.ymd + 'T12:00:00Z'));
+      svg.appendChild(tx);
+    });
+
+    host.appendChild(svg);
+  }
+
+  function renderTable(id, headers, rows, numericCols) {
     var host = $(id);
     host.replaceChildren();
     if (!rows.length) {
       var empty = document.createElement('p');
       empty.className = 'hint';
-      empty.textContent = 'No data yet.';
+      empty.style.padding = '16px';
+      empty.textContent = 'No events recorded for this period yet.';
       host.appendChild(empty);
       return;
     }
     var table = document.createElement('table');
-    var head = document.createElement('tr');
-    headers.forEach(function (h) {
+    var thead = document.createElement('thead');
+    var trH = document.createElement('tr');
+    headers.forEach(function (h, i) {
       var th = document.createElement('th');
       th.textContent = h;
-      head.appendChild(th);
+      if (numericCols && numericCols.indexOf(i) !== -1) th.className = 'num';
+      trH.appendChild(th);
     });
-    var thead = document.createElement('thead');
-    thead.appendChild(head);
+    thead.appendChild(trH);
+
     var tbody = document.createElement('tbody');
-    // A column of plain numbers is coloured by rank: top third green, bottom third red.
-    var maxes = headers.map(function (_, i) {
-      var nums = rows.map(function (values) { return String(values[i]); });
-      if (!nums.every(function (n) { return /^\d+$/.test(n); })) return 0;
-      return Math.max.apply(null, nums.map(Number));
-    });
-    rows.forEach(function (values) {
+    rows.forEach(function (vals) {
       var tr = document.createElement('tr');
-      values.forEach(function (v, i) {
-        var td = cell(count(v));
-        td.setAttribute('data-label', headers[i] || '');
-        var max = maxes[i];
-        var n = Number(v);
-        if (max && n >= max * 0.66) td.classList.add('tone-good');
-        else if (max && n <= max * 0.33) td.classList.add('tone-bad');
-        tr.appendChild(td);
+      vals.forEach(function (v, i) {
+        var cls = (numericCols && numericCols.indexOf(i) !== -1) ? 'num' : '';
+        tr.appendChild(cell(v, cls));
       });
       tbody.appendChild(tr);
     });
@@ -586,116 +768,87 @@
     host.appendChild(table);
   }
 
-  // The moment midnight starts on a New York calendar day (YYYY-MM-DD). Handles EST and EDT.
-  function nyMidnightFor(ymd) {
-    var guess = new Date(ymd + 'T00:00:00Z');
-    var parts = new Intl.DateTimeFormat('en-US', { timeZone: NY_ZONE, hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }).formatToParts(guess);
-    var hour = Number(parts.find(function (p) { return p.type === 'hour'; }).value);
-    var minute = Number(parts.find(function (p) { return p.type === 'minute'; }).value);
-    var shownMinutes = hour * 60 + minute;
-    // New York is behind UTC, so UTC midnight shows the previous evening.
-    var offsetMinutes = shownMinutes >= 720 ? shownMinutes - 1440 : shownMinutes;
-    return new Date(guess.getTime() - offsetMinutes * 60000).toISOString();
-  }
-
-  function nyTodayYmd() { return nyDayFormat.format(new Date()); }
-
-  function nextDayYmd(ymd) {
-    return new Date(new Date(ymd + 'T00:00:00Z').getTime() + 86400000).toISOString().slice(0, 10);
-  }
-
   async function loadVisitors() {
     var range = $('rangeDays').value;
     var isToday = range === 'today';
     var isCustom = range === 'custom';
     var customYmd = $('customDay').value;
-    if (isCustom && !customYmd) {
-      setMsg('analyticsMsg', 'Pick a day on the calendar.', false);
-      return;
-    }
+    if (isCustom && !customYmd) { setMsg('analyticsMsg', 'Select a day from the calendar.', ''); return; }
     var days = isToday || isCustom ? 1 : (Number(range) || 30);
-    var since;
-    var until = null;
-    if (isCustom) {
-      since = nyMidnightFor(customYmd);
-      until = nyMidnightFor(nextDayYmd(customYmd));
-    } else {
-      since = isToday ? nyMidnightFor(nyTodayYmd()) : new Date(Date.now() - days * 86400000).toISOString();
-    }
-    setMsg('analyticsMsg', 'Loading...', false);
+    var since = isCustom
+      ? nyMidnightFor(customYmd)
+      : (isToday ? nyMidnightFor(nyTodayYmd()) : new Date(Date.now() - days * 86400000).toISOString());
+    var until = isCustom ? nyMidnightFor(nextDayYmd(customYmd)) : null;
+
+    setMsg('analyticsMsg', 'Loading events...', '');
     var query = sb.from('site_events').select('*').gte('created_at', since);
     if (until) query = query.lt('created_at', until);
-    var res = await query
-      .order('created_at', { ascending: false })
-      .limit(EVENT_ROW_LIMIT);
-    if (res.error) { setMsg('analyticsMsg', 'Could not load visitor data: ' + res.error.message, true); return; }
+    var res = await query.order('created_at', { ascending: false }).limit(5000);
+    if (res.error) { setMsg('analyticsMsg', 'Could not load visitor data: ' + res.error.message, 'err'); return; }
 
-    var rows = res.data;
-    setMsg('analyticsMsg', rows.length >= SERVER_ROW_CAP
-      ? 'Showing the most recent ' + rows.length + ' events. Totals may be partial for this range.'
-      : '', false);
+    var rows = res.data || [];
+    setMsg('analyticsMsg', '', '');
 
     var views = rows.filter(function (r) { return r.kind === 'view'; });
     var clicks = rows.filter(function (r) { return CLICK_KINDS.indexOf(r.kind) !== -1; });
-    var totalSeconds = rows
-      .filter(function (r) { return r.kind === 'time'; })
-      .reduce(function (sum, r) { return sum + (r.seconds || 0); }, 0);
-
+    var totalSeconds = rows.filter(function (r) { return r.kind === 'time'; }).reduce(function (sum, r) { return sum + (r.seconds || 0); }, 0);
     var buys = rows.filter(function (r) { return r.kind === 'buy'; }).length;
     var checkouts = rows.filter(function (r) { return r.kind === 'checkout'; }).length;
     var avgSeconds = views.length ? totalSeconds / views.length : 0;
+
     renderStats([
-      ['Visits (page loads)', views.length, toneFor(views.length, TARGETS.visitsPerDay * days, TARGETS.visitsPerDay * days / 2)],
-      ['Clicks', clicks.length, toneFor(clicks.length, TARGETS.clicksPerDay * days, TARGETS.clicksPerDay * days / 2)],
-      ['Buy button clicks', buys, toneFor(buys, 1, 1)],
+      ['Visits', views.length, toneFor(views.length, TARGETS.visitsPerDay * days, TARGETS.visitsPerDay * days / 2)],
+      ['Clicks & referrals', clicks.length, toneFor(clicks.length, TARGETS.clicksPerDay * days, TARGETS.clicksPerDay * days / 2)],
+      ['Buy intent', buys, toneFor(buys, 1, 1)],
       ['Checkouts started', checkouts, toneFor(checkouts, 1, 1)],
-      ['Average time per visit', durationText(avgSeconds), toneFor(avgSeconds, TARGETS.avgSeconds, TARGETS.avgSeconds / 3)]
+      ['Avg. visit time', durationText(avgSeconds), toneFor(avgSeconds, TARGETS.avgSeconds, TARGETS.avgSeconds / 3)]
     ]);
 
     var perDay = tally(views, function (r) { return nyDayFormat.format(new Date(r.created_at)); });
+    var chartDays = Math.min(days, 14);
+    var series = [];
     var dailyRows = [];
-    for (var i = 0; i < Math.min(days, 14); i++) {
-      var day = nyDayFormat.format(new Date(Date.now() - i * 86400000));
-      dailyRows.push([dayLabel(day), perDay[day] || 0]);
+    for (var i = 0; i < chartDays; i++) {
+      var ymd = nyDayFormat.format(new Date(Date.now() - i * 86400000));
+      var lbl = dayLabelFormat.format(new Date(ymd + 'T12:00:00Z'));
+      var c = perDay[ymd] || 0;
+      dailyRows.push([lbl, c]);
+      series.unshift({ ymd: ymd, label: lbl, count: c });
     }
-    renderTable('daily', ['Day', 'Visits'], dailyRows);
+    renderDailyChart(series);
+    renderTable('daily', ['Day', 'Visits'], dailyRows, [1]);
 
-    renderTable('sources', ['Came from', 'Visits'],
+    renderTable('sources', ['Source', 'Visits'],
       topEntries(tally(views, function (r) { return r.source || 'direct'; }), 10)
-        .map(function (entry) { return [sourceLabel(entry[0]), entry[1]]; }));
+        .map(function (e) { return [SOURCE_LABELS[e[0]] || e[0], e[1]]; }), [1]);
 
-    var sectionTotals = {};
+    var secTotals = {};
     rows.forEach(function (r) {
       if (r.kind !== 'section') return;
-      var s = sectionTotals[r.name] || (sectionTotals[r.name] = { seconds: 0, count: 0 });
+      var s = secTotals[r.name] || (secTotals[r.name] = { seconds: 0, count: 0 });
       s.seconds += r.seconds || 0;
       s.count += 1;
     });
-    renderTable('sections', ['Section', 'Total time', 'Average per visit'],
-      Object.keys(sectionTotals)
-        .sort(function (a, b) { return sectionTotals[b].seconds - sectionTotals[a].seconds; })
-        .map(function (name) {
-          var s = sectionTotals[name];
-          return [sectionLabel(name), durationText(s.seconds), durationText(s.seconds / s.count)];
-        }));
+    renderTable('sections', ['Section', 'Total', 'Avg'],
+      Object.keys(secTotals).sort(function (a, b) { return secTotals[b].seconds - secTotals[a].seconds; })
+        .map(function (name) { return [name, durationText(secTotals[name].seconds), durationText(secTotals[name].seconds / secTotals[name].count)]; }), [1, 2]);
 
-    renderTable('clicks', ['What was tapped', 'Taps'],
-      topEntries(tally(clicks, function (r) { return kindLabel(r.kind) + ': ' + r.name; }), 15));
+    renderTable('clicks', ['Action / link', 'Clicks'],
+      topEntries(tally(clicks, function (r) { return (KIND_LABELS[r.kind] || r.kind) + ': ' + r.name; }), 12), [1]);
 
-    renderTable('recent', ['When (NY)', 'Event', 'Where', 'Seconds', 'Came from'],
+    renderTable('recent', ['When (ET)', 'Event', 'Detail', 'Seconds', 'Source'],
       rows.slice(0, 25).map(function (r) {
-        var where = (r.kind === 'section' || r.kind === 'time') ? sectionLabel(r.name) : r.name;
-        return [formatNY(r.created_at), kindLabel(r.kind), where, r.seconds == null ? '' : r.seconds, sourceLabel(r.source || 'direct')];
-      }));
+        return [formatNY(r.created_at), KIND_LABELS[r.kind] || r.kind, r.name, r.seconds == null ? '—' : r.seconds, SOURCE_LABELS[r.source] || r.source || 'Direct'];
+      }), [3]);
   }
 
-  /* ---------- 9. Start-up ---------- */
+  /* ---------- Start-up ---------- */
+  setupNavHighlight();
   sb.auth.onAuthStateChange(function (event) {
     if (event === 'SIGNED_OUT') show('login');
     if (event === 'SIGNED_IN' && !isAdminView()) setTimeout(enterIfAdmin, 0);
   });
 
-  // The calendar appears only when "Custom day" is chosen. It cannot pick a future day.
   $('customDay').max = nyTodayYmd();
   $('rangeDays').addEventListener('change', function () {
     var custom = $('rangeDays').value === 'custom';
@@ -706,7 +859,6 @@
   $('customDay').addEventListener('change', loadVisitors);
   $('analyticsRefresh').addEventListener('click', loadVisitors);
 
-  // Keep the inbox countdowns and visitor numbers current while the dashboard is open.
   setInterval(function () {
     if (isAdminView()) {
       loadMessages();

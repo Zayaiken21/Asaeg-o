@@ -1,46 +1,34 @@
 /* =====================================================================
-   store.js
-   The Asaeg-o storefront. All data comes from Supabase.
-
-   Structure
-     1. Configuration and state
-     2. Helpers
-     3. Connection and data
-     4. Product cards
-     5. Filters, search, sorting and paging
-     6. Featured rail and 3D showcase
-     7. Depth and motion
-     8. Checkout
-     9. Customer accounts
-    10. Page text, search-engine data and questions
-    11. Start-up
+   store.js — Asaeg-o Storefront Logic
+   Connects live to Supabase for products, store settings, customer auth,
+   multi-marketplace referral comparison (eBay, Amazon, Walmart), and
+   guest-first Stripe / PayPal checkout.
    ===================================================================== */
 (function () {
   'use strict';
 
-  /* 1. Configuration and state */
   const CONFIG = window.ASAEG_CONFIG || {};
   const PAGE_SIZE = 24;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const canTilt = window.matchMedia('(hover: hover) and (pointer: fine)').matches && !reduceMotion;
 
   const state = {
-    store: {},            // settings row from Supabase (store_settings)
-    products: [],         // published items
-    selected: null,       // item open in checkout
-    condition: 'all',     // active condition filter
-    platform: 'all',      // active listing-source filter
-    authMode: 'signin'    // 'signin' or 'create'
+    store: {},
+    products: [],
+    selected: null,
+    detailItem: null,
+    condition: 'all',
+    platform: 'all',
+    authMode: 'signin'
   };
 
-  let client = null;      // Supabase client, created once
-  let current = [];       // items that match the filters
-  let shown = 0;          // how many of `current` are drawn
+  let client = null;
+  let current = [];
+  let shown = 0;
   let searchTimer = null;
 
   const $ = (id) => document.getElementById(id);
 
-  /* 2. Helpers */
   function make(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -48,12 +36,23 @@
     return node;
   }
 
+  function safeUrl(raw) {
+    const v = String(raw || '').trim();
+    if (!v) return '';
+    try {
+      const u = new URL(v, location.origin);
+      return (u.protocol === 'https:' || u.protocol === 'http:') ? u.href : '';
+    } catch {
+      return '';
+    }
+  }
+
   const money = (n) => new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: state.store.currency || 'USD'
   }).format(Number(n) || 0);
 
-  const platformLabel = (p) => (p === 'Facebook' ? 'Facebook Marketplace' : p) || 'Other';
+  const platformLabel = (p) => (p === 'Facebook' ? 'Facebook Marketplace' : p) || 'Direct';
 
   function stockInfo(qty) {
     if (!(qty > 0)) return { cls: 'out', text: 'Sold out', out: true };
@@ -81,15 +80,45 @@
     });
   }
 
-  /* 3. Connection and data */
   async function getClient() {
     if (client) return client;
     if (!isConfigured()) return null;
     if (!window.supabase) await loadScript(CONFIG.supabaseCdn);
-    // One shared client per page, so every script sees the same sign-in.
     client = window.AsaegSupabase || window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey);
     window.AsaegSupabase = client;
     return client;
+  }
+
+  function parseOptionalPrice(v) {
+    const n = Number(v);
+    return (v !== '' && v !== null && v !== undefined && Number.isFinite(n) && n >= 0) ? n : null;
+  }
+
+  function buildOffersForItem(row) {
+    const map = (state.store.marketplaceOffers && typeof state.store.marketplaceOffers === 'object')
+      ? state.store.marketplaceOffers
+      : {};
+    const extra = map[row.sku] || {};
+    const offers = [];
+
+    const ebayUrl = safeUrl(extra.ebayUrl || row.affiliate_url || (row.platform === 'eBay' ? row.source_url : ''));
+    const ebayPrice = parseOptionalPrice(extra.ebayPrice);
+    if (ebayUrl) offers.push({ key: 'ebay', label: 'eBay Store', url: ebayUrl, price: ebayPrice, note: 'eBay Money Back Guarantee' });
+
+    const amazonUrl = safeUrl(extra.amazonUrl);
+    const amazonPrice = parseOptionalPrice(extra.amazonPrice);
+    if (amazonUrl) offers.push({ key: 'amazon', label: 'Amazon', url: amazonUrl, price: amazonPrice, note: 'Amazon A-to-z Guarantee' });
+
+    const walmartUrl = safeUrl(extra.walmartUrl);
+    const walmartPrice = parseOptionalPrice(extra.walmartPrice);
+    if (walmartUrl) offers.push({ key: 'walmart', label: 'Walmart', url: walmartUrl, price: walmartPrice, note: 'Walmart Buyer Protection' });
+
+    // Include original listing if it isn't already represented by eBay/Amazon/Walmart
+    const sourceUrl = safeUrl(row.source_url);
+    if (sourceUrl && !offers.some((o) => o.url === sourceUrl)) {
+      offers.push({ key: 'source', label: 'Original listing (' + platformLabel(row.platform) + ')', url: sourceUrl, price: null, note: 'External verified listing' });
+    }
+    return offers;
   }
 
   function mapRow(row) {
@@ -97,14 +126,15 @@
       id: row.sku,
       title: row.title,
       price: Number(row.price),
-      quantity: row.quantity,
-      condition: row.condition,
-      platform: row.platform,
-      description: row.description,
-      image: row.image_url,
-      sourceUrl: row.source_url,
-      affiliateUrl: row.affiliate_url,
-      stripeLink: row.stripe_link
+      quantity: Number(row.quantity) || 0,
+      condition: row.condition || '',
+      platform: row.platform || 'Other',
+      description: row.description || '',
+      image: safeUrl(row.image_url),
+      sourceUrl: safeUrl(row.source_url),
+      affiliateUrl: safeUrl(row.affiliate_url),
+      stripeLink: safeUrl(row.stripe_link),
+      offers: buildOffersForItem(row)
     };
   }
 
@@ -117,116 +147,172 @@
     ]);
     if (settings.error) throw settings.error;
     if (products.error) throw products.error;
+    state.store = (settings.data && settings.data.settings) || {};
     return {
-      store: (settings.data && settings.data.settings) || {},
+      store: state.store,
       products: products.data.map(mapRow)
     };
   }
 
-  /* 4. Product cards */
-  function buildMedia(item, first) {
-    const media = make('div', 'media');
-    if (item.image) {
-      const img = make('img');
-      img.src = item.image;
-      img.alt = item.title;
-      // The first few photos are what visitors see first: load them now, with high priority.
-      img.loading = first ? 'eager' : 'lazy';
-      if (first) img.fetchPriority = 'high';
-      img.decoding = 'async';
-      img.width = 400;
-      img.height = 300;
-      // Click the photo: open the real listing if there is one, otherwise show it full size.
-      const hit = make('button', 'photo-hit');
-      hit.type = 'button';
-      hit.setAttribute('aria-label', (item.sourceUrl ? 'Open listing: ' : 'View full photo: ') + item.title);
-      hit.appendChild(img);
-      hit.addEventListener('click', () => item.sourceUrl ? window.open(item.sourceUrl, '_blank', 'noopener') : openPhoto(item));
-      media.appendChild(hit);
-    } else {
-      media.textContent = (item.title || '?').charAt(0).toUpperCase();
-      media.setAttribute('aria-hidden', 'true');
-    }
-    if (item.condition === 'New') media.appendChild(make('span', 'tag', 'New'));
-    return media;
-  }
-
-  function buildBody(item) {
-    const stock = stockInfo(item.quantity);
-    const body = make('div', 'body');
-    body.append(
-      make('div', 'meta', [item.condition, platformLabel(item.platform)].filter(Boolean).join(' | ')),
-      make('h3', 'title', item.title),
-      make('div', 'price', money(item.price)),
-      make('div', 'stock ' + stock.cls, stock.text)
-    );
-    return body;
-  }
-
-  function buildActions(item) {
-    const stock = stockInfo(item.quantity);
-    const actions = make('div', 'card-actions');
-
-    const buy = make('button', 'buy', stock.out ? 'Sold out' : 'Buy now');
-    buy.type = 'button';
-    buy.disabled = stock.out;
-    buy.setAttribute('aria-label', (stock.out ? 'Sold out: ' : 'Buy now: ') + item.title);
-    buy.addEventListener('click', () => openCheckout(item));
-    actions.appendChild(buy);
-
-    if (item.sourceUrl) {
-      const link = make('a', 'view', 'View original listing');
-      link.href = item.sourceUrl;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      actions.appendChild(link);
-    }
-    if (item.affiliateUrl) {
-      const ebay = make('a', 'view ebay', 'Buy on eBay');
-      ebay.href = item.affiliateUrl;
-      ebay.target = '_blank';
-      ebay.rel = 'sponsored noopener noreferrer';
-      ebay.setAttribute('aria-label', 'Buy on eBay: ' + item.title);
-      actions.appendChild(ebay);
-    }
-    return actions;
-  }
-
-  /* Full-size photo viewer (used when an item has no listing link) */
-  function openPhoto(item) {
-    const dlg = $('photoBox') || (function () {
-      const d = make('dialog', 'photo-box');
-      d.id = 'photoBox';
-      const close = make('button', 'photo-close', 'Close');
-      close.type = 'button';
-      close.addEventListener('click', () => d.close());
-      d.append(close, make('img'));
-      d.addEventListener('click', e => { if (e.target === d) d.close(); });
-      document.body.appendChild(d);
-      return d;
-    })();
-    const img = dlg.querySelector('img');
+  function makeProductImage(item, eager, className) {
+    if (!item.image) return makeFallbackMedia(item.title);
+    const img = make('img', className || '');
     img.src = item.image;
-    img.alt = item.title;
-    dlg.showModal();
+    img.alt = item.title + (item.condition ? ' – ' + item.condition : '');
+    img.referrerPolicy = 'no-referrer';
+    img.loading = eager ? 'eager' : 'lazy';
+    if (eager) img.fetchPriority = 'high';
+    img.decoding = 'async';
+    img.addEventListener('error', () => {
+      const parent = img.parentNode;
+      if (parent) parent.replaceChild(makeFallbackMedia(item.title), img);
+    }, { once: true });
+    return img;
   }
 
-  function buildCard(item, first) {
+  function makeFallbackMedia(title) {
+    const box = make('div', 'media-fallback');
+    box.setAttribute('aria-hidden', 'true');
+    const initial = (title || 'A').trim().charAt(0).toUpperCase();
+    box.append(document.createTextNode(initial), make('span', '', 'Photo updating'));
+    return box;
+  }
+
+  /* Product Cards */
+  function buildCard(item, eager) {
     const li = make('li');
     const card = make('article', 'card');
-    const glare = make('span', 'glare');
-    glare.setAttribute('aria-hidden', 'true');
+    const stock = stockInfo(item.quantity);
 
-    const body = buildBody(item);
-    body.appendChild(buildActions(item));
+    const media = make('div', 'media');
+    const hit = make('button', 'photo-hit');
+    hit.type = 'button';
+    hit.setAttribute('aria-label', 'Inspect details for ' + item.title);
+    hit.appendChild(makeProductImage(item, eager));
+    hit.addEventListener('click', () => openProductDetail(item));
+    media.appendChild(hit);
 
-    card.append(glare, buildMedia(item, first), body);
-    attachTilt(card);
+    const body = make('div', 'body');
+    const metaParts = [item.condition, platformLabel(item.platform), item.id].filter(Boolean);
+    const meta = make('div', 'meta', metaParts.join(' · '));
+
+    const titleBtn = make('button', 'title-btn');
+    titleBtn.type = 'button';
+    titleBtn.appendChild(make('h3', 'title', item.title));
+    titleBtn.addEventListener('click', () => openProductDetail(item));
+
+    const priceLine = make('div', 'price-line');
+    priceLine.append(
+      make('span', 'price', money(item.price)),
+      make('span', 'stock ' + stock.cls, stock.text)
+    );
+
+    const actions = make('div', 'card-actions');
+    const buyRow = make('div', 'buy-row');
+
+    const buy = make('button', 'buy', stock.out ? 'Sold out' : 'Buy direct');
+    buy.type = 'button';
+    buy.disabled = stock.out;
+    buy.setAttribute('aria-label', (stock.out ? 'Sold out: ' : 'Buy direct: ') + item.title);
+    buy.addEventListener('click', () => openCheckout(item));
+
+    const details = make('button', 'details-btn', 'Details');
+    details.type = 'button';
+    details.addEventListener('click', () => openProductDetail(item));
+
+    buyRow.append(buy, details);
+    actions.appendChild(buyRow);
+
+    if (item.offers.length) {
+      const inline = make('div', 'market-links-inline');
+      item.offers.slice(0, 3).forEach((offer) => {
+        const a = make('a', '', offer.price !== null ? offer.label + ' ' + money(offer.price) : offer.label + ' ↗');
+        a.href = offer.url;
+        a.target = '_blank';
+        a.rel = offer.key === 'source' ? 'noopener noreferrer' : 'sponsored noopener noreferrer';
+        a.addEventListener('click', () => {
+          if (window.AsaegAnalytics) window.AsaegAnalytics.track('link', offer.key + ' | ' + item.id);
+        });
+        inline.appendChild(a);
+      });
+      actions.appendChild(inline);
+    }
+
+    body.append(meta, titleBtn, priceLine, actions);
+    card.append(media, body);
     li.appendChild(card);
     return li;
   }
 
-  /* 5. Filters, search, sorting and paging */
+  /* Product Detail & Multi-Marketplace Price Compare Modal */
+  function openProductDetail(item) {
+    state.detailItem = item;
+    const stock = stockInfo(item.quantity);
+
+    const media = $('pmMedia');
+    media.replaceChildren(makeProductImage(item, true));
+
+    $('pmMeta').textContent = [item.condition, platformLabel(item.platform), 'SKU ' + item.id].filter(Boolean).join(' · ');
+    $('pmTitle').textContent = item.title;
+    $('pmPrice').textContent = money(item.price);
+
+    const stockEl = $('pmStock');
+    stockEl.textContent = stock.text + (item.quantity > 0 ? ' (' + item.quantity + ' available)' : '');
+    stockEl.className = 'pm-stock ' + stock.cls;
+
+    $('pmDesc').textContent = item.description || 'Inspected, condition-graded, and ready to ship. Select direct checkout below or compare against our partner marketplace listings.';
+
+    const buyBtn = $('pmBuyBtn');
+    buyBtn.disabled = stock.out;
+    buyBtn.textContent = stock.out ? 'Sold out' : 'Buy direct — ' + money(item.price);
+    buyBtn.onclick = () => {
+      $('productModal').close();
+      openCheckout(item);
+    };
+
+    const compareBox = $('pmCompare');
+    const compareList = $('pmCompareList');
+    compareList.replaceChildren();
+
+    if (item.offers.length) {
+      const priced = item.offers.filter((o) => o.price !== null).map((o) => o.price);
+      const lowest = Math.min(item.price, ...priced);
+      item.offers.forEach((offer) => {
+        const a = make('a', 'pm-offer');
+        a.href = offer.url;
+        a.target = '_blank';
+        a.rel = offer.key === 'source' ? 'noopener noreferrer' : 'sponsored noopener noreferrer';
+        a.addEventListener('click', () => {
+          if (window.AsaegAnalytics) window.AsaegAnalytics.track('link', offer.key + ' modal | ' + item.id);
+        });
+
+        const left = make('div');
+        left.append(make('div', 'pm-offer-name', offer.label));
+        const subText = (offer.price !== null && offer.price <= lowest && priced.length > 0)
+          ? 'Lowest listed price · ' + offer.note
+          : offer.note;
+        left.append(make('div', 'pm-offer-sub', subText));
+
+        const right = make('div', 'pm-offer-price', offer.price !== null ? money(offer.price) + ' ↗' : 'View offer ↗');
+        a.append(left, right);
+        compareList.appendChild(a);
+      });
+      compareBox.hidden = false;
+    } else {
+      compareBox.hidden = true;
+    }
+
+    $('productModal').showModal();
+  }
+
+  function setupProductModal() {
+    const dlg = $('productModal');
+    if (!dlg) return;
+    $('pmClose').addEventListener('click', () => dlg.close());
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  }
+
+  /* Filters, Search, Sorting & Paging */
   function buildFilters() {
     const conditionBox = $('conditionFilter');
     const platformBox = $('platformFilter');
@@ -245,9 +331,9 @@
       return b;
     };
 
-    conditionBox.appendChild(chip('All conditions', 'all', 'condition'));
+    conditionBox.appendChild(chip('All', 'all', 'condition'));
     uniqueValues('condition').forEach((c) => conditionBox.appendChild(chip(c, c, 'condition')));
-    platformBox.appendChild(chip('All sources', 'all', 'platform'));
+    platformBox.appendChild(chip('All', 'all', 'platform'));
     uniqueValues('platform').forEach((p) => platformBox.appendChild(chip(platformLabel(p), p, 'platform')));
   }
 
@@ -256,7 +342,7 @@
     let items = state.products.filter((p) =>
       (state.condition === 'all' || p.condition === state.condition) &&
       (state.platform === 'all' || p.platform === state.platform) &&
-      (!q || [p.title, p.description, p.id, p.condition].join(' ').toLowerCase().includes(q))
+      (!q || [p.title, p.description, p.id, p.condition, p.platform].join(' ').toLowerCase().includes(q))
     );
 
     const sort = $('sort').value;
@@ -264,14 +350,13 @@
     if (sort === 'price-desc') items = [...items].sort((a, b) => b.price - a.price);
     if (sort === 'title') items = [...items].sort((a, b) => a.title.localeCompare(b.title));
 
-    // In-stock items first, sold-out items last.
     return [...items].sort((a, b) => ((a.quantity > 0) === (b.quantity > 0) ? 0 : a.quantity > 0 ? -1 : 1));
   }
 
   function updateCount() {
     const total = current.length;
     $('count').textContent = total === 0
-      ? 'No items to show'
+      ? '0 items found'
       : 'Showing ' + shown + ' of ' + total + (total === 1 ? ' item' : ' items');
     $('more').hidden = shown >= total;
   }
@@ -280,12 +365,7 @@
     const grid = $('grid');
     const end = Math.min(shown + PAGE_SIZE, current.length);
     for (let i = shown; i < end; i++) {
-      // The first four cards in the grid are the ones visitors see first.
-      const li = buildCard(current[i], i < 4);
-      li.classList.add('reveal');
-      li.style.transitionDelay = Math.min((i - shown) * 40, 320) + 'ms';
-      grid.appendChild(li);
-      revealSoon(li);
+      grid.appendChild(buildCard(current[i], i < 3));
     }
     shown = end;
     updateCount();
@@ -297,7 +377,7 @@
     const grid = $('grid');
     grid.replaceChildren();
     if (!current.length) {
-      grid.appendChild(make('li', 'empty', 'No items match these filters.'));
+      grid.appendChild(make('li', 'empty', 'No items match your current search or filter. Try clearing the search box.'));
       updateCount();
       return;
     }
@@ -307,23 +387,16 @@
   function setupSearchAndSort() {
     $('q').addEventListener('input', () => {
       clearTimeout(searchTimer);
-      searchTimer = setTimeout(render, 150);
+      searchTimer = setTimeout(render, 140);
     });
     $('sort').addEventListener('input', render);
   }
 
   function setupLoadMore() {
     $('more').addEventListener('click', appendBatch);
-    if (!('IntersectionObserver' in window)) return;
-    const sentinel = make('div');
-    sentinel.setAttribute('aria-hidden', 'true');
-    $('more').after(sentinel);
-    new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting) && shown < current.length) appendBatch();
-    }, { rootMargin: '400px 0px' }).observe(sentinel);
   }
 
-  /* 6. Featured rail and 3D showcase */
+  /* Featured Rail & Hero Showcase */
   function featuredItems() {
     const ids = Array.isArray(state.store.featured) ? state.store.featured : [];
     const picked = ids.length
@@ -333,99 +406,65 @@
   }
 
   function renderRail() {
+    const section = $('featured');
     const rail = $('rail');
     rail.replaceChildren();
     const items = featuredItems();
-    if (!items.length) {
-      rail.appendChild(make('li', 'empty', 'Featured items will appear here.'));
+    // Avoid duplicating a lone item directly above the identical catalog grid
+    if (items.length < 2) {
+      section.hidden = true;
       return;
     }
-    items.forEach((item) => rail.appendChild(buildCard(item)));
+    section.hidden = false;
+    items.forEach((item, idx) => rail.appendChild(buildCard(item, idx < 2)));
   }
 
   function setupRailArrows() {
     const rail = $('rail');
-    const step = () => Math.min(rail.clientWidth * 0.8, 340);
+    const step = () => Math.min(rail.clientWidth * 0.85, 340);
     $('railPrev').addEventListener('click', () => rail.scrollBy({ left: -step(), behavior: 'smooth' }));
     $('railNext').addEventListener('click', () => rail.scrollBy({ left: step(), behavior: 'smooth' }));
   }
 
-  // Up to three featured items float in the hero, each with a Buy button.
   function renderStage() {
     const stage = $('stage');
     const inner = $('stageInner');
     inner.replaceChildren();
     const items = featuredItems().slice(0, 3);
-    stage.hidden = items.length === 0;
+    if (!items.length) {
+      stage.hidden = true;
+      return;
+    }
+    stage.hidden = false;
+    inner.className = 'stage-inner ' + (items.length === 1 ? 'single-item' : 'multi');
 
     items.forEach((item, i) => {
       const stock = stockInfo(item.quantity);
       const slab = make('div', 'slab s' + i);
 
       const media = make('div', 'slab-media');
-      if (item.image) {
-        const img = make('img');
-        img.src = item.image;
-        img.alt = item.title;
-        img.decoding = 'async';
-        media.appendChild(img);
-      } else {
-        media.textContent = (item.title || '?').charAt(0).toUpperCase();
-        media.setAttribute('aria-hidden', 'true');
-      }
+      const imgBtn = make('button', 'photo-hit');
+      imgBtn.type = 'button';
+      imgBtn.setAttribute('aria-label', 'Inspect ' + item.title);
+      imgBtn.appendChild(makeProductImage(item, i === 0));
+      imgBtn.addEventListener('click', () => openProductDetail(item));
+      media.appendChild(imgBtn);
+
+      const kicker = make('div', 'slab-kicker', [item.condition, platformLabel(item.platform), stock.text].filter(Boolean).join(' · '));
+      const name = make('div', 'slab-name', item.title);
 
       const row = make('div', 'slab-row');
-      const buy = make('button', 'buy slab-buy', stock.out ? 'Sold out' : 'Buy now');
+      const buy = make('button', 'btn btn-primary slab-buy', stock.out ? 'Sold out' : 'Buy direct');
       buy.type = 'button';
       buy.disabled = stock.out;
-      buy.setAttribute('aria-label', (stock.out ? 'Sold out: ' : 'Buy now: ') + item.title);
       buy.addEventListener('click', () => openCheckout(item));
       row.append(make('span', 'price', money(item.price)), buy);
 
-      slab.append(media, make('div', 'slab-name', item.title), make('div', 'stock ' + stock.cls, stock.text), row);
+      slab.append(media, kicker, name, row);
       inner.appendChild(slab);
     });
   }
 
-  /* 7. Depth and motion */
-  const revealObserver = ('IntersectionObserver' in window && !reduceMotion)
-    ? new IntersectionObserver((entries) => {
-        entries.forEach((e) => {
-          if (e.isIntersecting) {
-            e.target.classList.add('in');
-            revealObserver.unobserve(e.target);
-          }
-        });
-      }, { rootMargin: '0px 0px -8% 0px', threshold: 0.05 })
-    : null;
-
-  function revealSoon(el) {
-    if (!revealObserver) {
-      el.classList.add('in');
-      return;
-    }
-    revealObserver.observe(el);
-  }
-
-  // Tilts an element toward the pointer (mouse users only).
-  function attachTilt(el) {
-    if (!canTilt) return;
-    el.addEventListener('pointermove', (e) => {
-      const r = el.getBoundingClientRect();
-      const x = (e.clientX - r.left) / r.width;
-      const y = (e.clientY - r.top) / r.height;
-      el.style.setProperty('--ry', ((x - 0.5) * 14).toFixed(2) + 'deg');
-      el.style.setProperty('--rx', ((0.5 - y) * 12).toFixed(2) + 'deg');
-      el.style.setProperty('--gx', (x * 100).toFixed(1) + '%');
-      el.style.setProperty('--gy', (y * 100).toFixed(1) + '%');
-    });
-    el.addEventListener('pointerleave', () => {
-      el.style.setProperty('--rx', '0deg');
-      el.style.setProperty('--ry', '0deg');
-    });
-  }
-
-  // The hero showcase follows the pointer across the hero.
   function setupStageParallax() {
     if (!canTilt) return;
     const hero = $('top');
@@ -441,31 +480,7 @@
     });
   }
 
-  // Panels tilt, and sections rise into place as they scroll into view.
-  function setupDepth() {
-    if (reduceMotion) return;
-    if (canTilt) {
-      document.querySelectorAll('.story-card, .steps li').forEach((el) => {
-        el.classList.add('tilt');
-        attachTilt(el);
-      });
-    }
-    if (!('IntersectionObserver' in window)) return;
-    const sectionObserver = new IntersectionObserver((entries) => {
-      entries.forEach((e) => {
-        if (e.isIntersecting) {
-          e.target.classList.add('in');
-          sectionObserver.unobserve(e.target);
-        }
-      });
-    }, { rootMargin: '0px 0px -10% 0px', threshold: 0.08 });
-    document.querySelectorAll('.story, [aria-labelledby="featured-title"], #shop, #how, #faq').forEach((el) => {
-      el.classList.add('sec-in');
-      sectionObserver.observe(el);
-    });
-  }
-
-  /* 8. Checkout */
+  /* Guest-First Checkout */
   function paypalUrl(item) {
     const params = new URLSearchParams({
       cmd: '_xclick',
@@ -482,11 +497,14 @@
     const choice = document.querySelector('input[name="pay"]:checked');
     const note = $('nextNote');
     note.replaceChildren();
-    if (!choice) return;
+    if (!choice) {
+      note.textContent = 'Direct online payment links are being finalized for this item. Use the partner store links on the item details or reach out via Help.';
+      return;
+    }
     const text = choice.value === 'stripe'
-      ? "You will enter your card on Stripe's secure page, then return here."
-      : "You will log in to PayPal or pay as a guest on PayPal's secure page.";
-    note.append(make('strong', null, 'Next: '), text);
+      ? "You will complete card payment on Stripe's encrypted checkout page."
+      : "You will log in or check out as a guest on PayPal's encrypted page.";
+    note.append(make('strong', '', 'Next step: '), text);
   }
 
   function openCheckout(item) {
@@ -495,34 +513,30 @@
     const stock = stockInfo(item.quantity);
 
     const thumb = $('sumThumb');
-    thumb.replaceChildren();
-    if (item.image) {
-      const img = make('img');
-      img.src = item.image;
-      img.alt = '';
-      thumb.appendChild(img);
-    } else {
-      thumb.textContent = (item.title || '?').charAt(0).toUpperCase();
-    }
+    thumb.replaceChildren(makeProductImage(item, true));
 
     $('sumName').textContent = item.title;
-    $('sumMeta').textContent = [item.condition, platformLabel(item.platform)].filter(Boolean).join(' | ');
+    $('sumMeta').textContent = [item.condition, platformLabel(item.platform)].filter(Boolean).join(' · ');
     $('sumPrice').textContent = money(item.price);
     $('sumTotal').textContent = money(item.price);
     $('sumStock').textContent = stock.text;
-    $('sumItemId').textContent = 'Item ID: ' + item.id;
-    $('sumShip').textContent = state.store.shippingPolicy ? 'See shipping policy' : 'Confirmed by provider';
+    $('sumItemId').textContent = 'SKU ' + item.id;
+    $('sumShip').textContent = state.store.shippingPolicy ? 'See policy in FAQ' : 'Confirmed at checkout';
 
     const options = [
       {
-        value: 'stripe', title: 'Card via Stripe',
-        desc: 'Visa, Mastercard, American Express and other cards supported by Stripe.',
-        ok: Boolean(item.stripeLink), off: 'Not set up for this item yet'
+        value: 'stripe',
+        title: 'Card via Stripe',
+        desc: 'Visa, Mastercard, American Express, Apple Pay & Google Pay.',
+        ok: Boolean(item.stripeLink),
+        off: 'Stripe link not configured for this item yet'
       },
       {
-        value: 'paypal', title: 'PayPal',
-        desc: 'Pay from your PayPal balance or a linked card or bank account.',
-        ok: Boolean(state.store.paypalBusiness), off: 'PayPal is not set up yet'
+        value: 'paypal',
+        title: 'PayPal',
+        desc: 'PayPal balance, linked bank, or debit/credit card as guest.',
+        ok: Boolean(state.store.paypalBusiness),
+        off: 'PayPal checkout is not configured yet'
       }
     ];
     const first = options.find((o) => o.ok);
@@ -558,16 +572,17 @@
     });
     $('cancel').addEventListener('click', () => $('checkout').close());
     $('closeBtn').addEventListener('click', () => $('checkout').close());
+    $('checkout').addEventListener('click', (e) => { if (e.target === $('checkout')) $('checkout').close(); });
   }
 
-  /* 9. Customer accounts */
+  /* Customer Accounts */
   function showAuthMode(mode) {
     state.authMode = mode;
     const create = mode === 'create';
     $('accountTitle').textContent = create ? 'Create your account' : 'Sign in to your account';
     $('authLead').textContent = create
-      ? 'Use an email and a password of at least 8 characters.'
-      : 'Sign in to keep track of your details.';
+      ? 'Use your email and a password of at least 8 characters.'
+      : 'Optional—sign in to manage your details or access store tools.';
     $('authSubmit').textContent = create ? 'Create account' : 'Sign in';
     $('authPassword').autocomplete = create ? 'new-password' : 'current-password';
     $('authToggle').textContent = create ? 'Already have an account? Sign in' : 'New here? Create an account';
@@ -578,18 +593,15 @@
   async function openAccount() {
     const c = await getClient().catch(() => null);
     if (!c) {
-      $('acctBtn').textContent = 'Setup needed';
+      $('acctBtn').textContent = 'Unavailable';
       return;
     }
     const { data } = await c.auth.getSession();
     const signedIn = data.session && data.session.user;
     $('signedOut').hidden = Boolean(signedIn);
     $('signedIn').hidden = !signedIn;
-    if (signedIn) {
-      $('whoEmail').textContent = 'Signed in as ' + signedIn.email;
-    } else {
-      showAuthMode('signin');
-    }
+    if (signedIn) $('whoEmail').textContent = 'Signed in as ' + signedIn.email;
+    else showAuthMode('signin');
     $('account').showModal();
   }
 
@@ -649,52 +661,141 @@
     $('acctBtn').addEventListener('click', openAccount);
     $('authToggle').addEventListener('click', () => showAuthMode(state.authMode === 'create' ? 'signin' : 'create'));
     $('authClose').addEventListener('click', () => $('account').close());
+    $('acctCloseIcon').addEventListener('click', () => $('account').close());
     $('signedInClose').addEventListener('click', () => $('account').close());
     $('authForm').addEventListener('submit', submitAuth);
     $('signOut').addEventListener('click', signOut);
+    $('account').addEventListener('click', (e) => { if (e.target === $('account')) $('account').close(); });
   }
 
-  /* 10. Page text, search-engine data and questions */
-  function renderFaq() {
-    const s = state.store;
-    const questions = [
-      ['How do I pay?', "Choose Stripe for a card or PayPal. You finish on that provider's secure page."],
-      ['Is my payment information safe?', 'Yes. Card and PayPal details are entered only on Stripe or PayPal, never on this site.'],
-      ['Where do the items come from?', 'They are listed on eBay and Facebook Marketplace, and shown here with their condition and price.'],
-      ['What is the shipping policy?', s.shippingPolicy],
-      ['What is the return policy?', s.returnPolicy]
-    ].filter(([, answer]) => answer);
+  /* Marketplace Partner Links, Store Text, FAQ & Dynamic SEO */
+  function applyMarketplaceLinks() {
+    const links = state.store.storeLinks || {};
+    const bind = (id, rawUrl, label) => {
+      const el = $(id);
+      if (!el) return;
+      const url = safeUrl(rawUrl);
+      if (url) {
+        el.href = url;
+        el.target = '_blank';
+        el.rel = 'sponsored noopener noreferrer';
+        el.textContent = label + ' ↗';
+      } else {
+        el.href = '#shop';
+        el.removeAttribute('target');
+        el.removeAttribute('rel');
+        el.textContent = 'View catalog';
+      }
+    };
+    bind('mpEbay', links.ebay, 'Visit eBay store');
+    bind('mpAmazon', links.amazon, 'Visit Amazon');
+    bind('mpWalmart', links.walmart, 'Visit Walmart');
 
+    if (links.disclosure && $('affiliateNote')) {
+      $('affiliateNote').textContent = links.disclosure;
+    }
+  }
+
+  function buildFaqItems() {
+    const s = state.store;
+    return [
+      ['How do direct checkout and partner store links work?',
+        'Items available directly on Asaeg-o can be purchased via encrypted Stripe or PayPal checkout. When an item is also listed on our eBay, Amazon, or Walmart storefronts, we link it side-by-side so you can choose your preferred shipping perks, gift cards, or buyer protection.'],
+      ['Is my payment information safe?',
+        'Yes. All direct card and PayPal details are entered exclusively on Stripe or PayPal’s encrypted checkout pages—never processed or stored on our servers.'],
+      ['Do you earn a commission on eBay, Amazon, or Walmart links?',
+        'Yes. When you click through to our partner marketplace listings and complete a qualifying purchase, Asaeg-o may earn a small referral commission at zero additional cost to you.'],
+      ['What is your shipping policy?',
+        s.shippingPolicy || 'Orders ship promptly with tracking. Marketplace purchases follow the shipping speeds and guarantees of eBay, Amazon, or Walmart.'],
+      ['What is your return policy?',
+        s.returnPolicy || 'Please reach out via our Help widget or contact email if you have any issue with an order. Partner marketplace purchases are also covered by each platform’s buyer protection policy.']
+    ];
+  }
+
+  function renderFaq() {
     const list = $('faqList');
     list.replaceChildren();
-    questions.forEach(([question, answer]) => {
+    buildFaqItems().forEach(([question, answer]) => {
       const d = make('details');
-      d.append(make('summary', null, question), make('p', null, answer));
+      d.append(make('summary', '', question), make('p', '', answer));
       list.appendChild(d);
     });
   }
 
   function renderStoreText() {
     const s = state.store;
-    const setText = (id, value) => { if (value) $(id).textContent = value; };
+    const setText = (id, value) => { if (value && $(id)) $(id).textContent = value; };
     setText('heroEyebrow', s.heroEyebrow);
     setText('heroTitle', s.heroTitle);
     setText('heroLead', s.heroLead);
     setText('storyBody1', s.storyBody1);
     setText('footName', s.name);
-    $('copyright').textContent = '\u00A9 ' + new Date().getFullYear() + ' ' + (s.name || 'Asaeg-o Store') + '. Used and new items.';
-    if (s.name) document.title = s.name + ' | Used and new items';
+
+    const storeName = s.name || 'Asaeg-o Store';
+    $('copyright').textContent = '\u00A9 ' + new Date().getFullYear() + ' ' + storeName + '. All rights reserved.';
+
+    const contact = $('footContact');
+    contact.replaceChildren();
+    if (s.contactEmail) {
+      const a = make('a', '', s.contactEmail);
+      a.href = 'mailto:' + s.contactEmail;
+      contact.appendChild(a);
+    }
+    const phone = s.support && s.support.phone ? String(s.support.phone).trim() : '';
+    if (phone) {
+      const a = make('a', '', phone);
+      a.href = 'tel:' + phone.replace(/[^\d+]/g, '');
+      contact.appendChild(a);
+    }
+
+    const title = storeName + ' – Verified Deals on Direct, eBay & Amazon';
+    document.title = title;
+    const desc = s.description || 'Shop inspected new and pre-owned items with clear grading and live stock. Buy direct via Stripe or PayPal, or compare our eBay, Amazon, and Walmart prices.';
+    const setMeta = (selector, value) => {
+      const el = document.querySelector(selector);
+      if (el && value) el.setAttribute('content', value);
+    };
+    setMeta('meta[name="description"]', desc);
+    setMeta('meta[property="og:title"]', title);
+    setMeta('meta[property="og:description"]', desc);
+    setMeta('meta[name="twitter:title"]', title);
+    setMeta('meta[name="twitter:description"]', desc);
+
+    const canonicalUrl = safeUrl(s.siteUrl) || (location.origin + location.pathname);
+    if ($('canonicalLink')) $('canonicalLink').href = canonicalUrl;
+    if ($('ogUrl')) $('ogUrl').setAttribute('content', canonicalUrl);
   }
 
   function injectJsonLd() {
     const s = state.store;
     const name = s.name || 'Asaeg-o Store';
-    const siteUrl = s.siteUrl || location.href;
+    const siteUrl = safeUrl(s.siteUrl) || (location.origin + location.pathname);
+    const faqEntities = buildFaqItems().map(([q, a]) => ({
+      '@type': 'Question',
+      name: q,
+      acceptedAnswer: { '@type': 'Answer', text: a }
+    }));
+
     const data = {
       '@context': 'https://schema.org',
       '@graph': [
-        { '@type': 'Organization', name, url: siteUrl, description: s.description || undefined, email: s.contactEmail || undefined },
-        { '@type': 'WebSite', name, url: siteUrl },
+        {
+          '@type': 'Organization',
+          name,
+          url: siteUrl,
+          description: s.description || undefined,
+          email: s.contactEmail || undefined
+        },
+        {
+          '@type': 'WebSite',
+          name,
+          url: siteUrl,
+          potentialAction: {
+            '@type': 'SearchAction',
+            target: siteUrl + '#shop?q={search_term_string}',
+            'query-input': 'required name=search_term_string'
+          }
+        },
         {
           '@type': 'BreadcrumbList',
           itemListElement: [
@@ -703,48 +804,63 @@
           ]
         },
         {
+          '@type': 'FAQPage',
+          mainEntity: faqEntities
+        },
+        {
           '@type': 'ItemList',
-          name: name + ' items',
+          name: name + ' catalog',
           numberOfItems: state.products.length,
-          itemListElement: state.products.map((p, i) => ({
-            '@type': 'ListItem',
-            position: i + 1,
-            item: {
-              '@type': 'Product',
-              name: p.title,
-              description: p.description || undefined,
-              sku: p.id,
-              image: p.image || undefined,
-              brand: p.platform ? { '@type': 'Brand', name: platformLabel(p.platform) } : undefined,
-              offers: {
-                '@type': 'Offer',
-                price: Number(p.price).toFixed(2),
-                priceCurrency: s.currency || 'USD',
-                availability: p.quantity > 0 ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut',
-                itemCondition: p.condition === 'New' ? 'https://schema.org/NewCondition' : 'https://schema.org/UsedCondition',
-                url: siteUrl + '#shop'
+          itemListElement: state.products.map((p, i) => {
+            const prices = [p.price, ...p.offers.filter((o) => o.price !== null).map((o) => o.price)];
+            const lowPrice = Math.min(...prices);
+            const highPrice = Math.max(...prices);
+            return {
+              '@type': 'ListItem',
+              position: i + 1,
+              item: {
+                '@type': 'Product',
+                name: p.title,
+                description: p.description || undefined,
+                sku: p.id,
+                image: p.image || undefined,
+                offers: {
+                  '@type': prices.length > 1 ? 'AggregateOffer' : 'Offer',
+                  lowPrice: lowPrice.toFixed(2),
+                  highPrice: highPrice.toFixed(2),
+                  price: Number(p.price).toFixed(2),
+                  offerCount: prices.length,
+                  priceCurrency: s.currency || 'USD',
+                  availability: p.quantity > 0 ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut',
+                  itemCondition: p.condition === 'New' ? 'https://schema.org/NewCondition' : 'https://schema.org/UsedCondition',
+                  url: siteUrl + '#shop'
+                }
               }
-            }
-          }))
+            };
+          })
         }
       ]
     };
-    const el = make('script');
-    el.type = 'application/ld+json';
-    el.textContent = JSON.stringify(data);
-    document.head.appendChild(el);
+
+    const existing = $('baseJsonLd');
+    if (existing) existing.textContent = JSON.stringify(data);
+    else {
+      const el = make('script');
+      el.type = 'application/ld+json';
+      el.id = 'baseJsonLd';
+      el.textContent = JSON.stringify(data);
+      document.head.appendChild(el);
+    }
   }
 
   function showMessage(text) {
     const grid = $('grid');
-    grid.replaceChildren();
-    grid.appendChild(make('li', 'empty', text));
+    grid.replaceChildren(make('li', 'empty', text));
     $('count').textContent = '';
   }
 
-  /* 11. Start-up */
   async function init() {
-    // Controls that do not depend on data are wired first.
+    setupProductModal();
     setupCheckout();
     setupAccountControls();
     setupSearchAndSort();
@@ -754,7 +870,7 @@
     try {
       const loaded = await loadStore();
       if (!loaded) {
-        showMessage('The store is being set up. Please check back soon.');
+        showMessage('Store configuration is pending. Please check back soon.');
         renderFaq();
         return;
       }
@@ -763,19 +879,20 @@
       state.products = loaded.products;
 
       renderStoreText();
+      applyMarketplaceLinks();
       buildFilters();
       renderFaq();
       renderRail();
       renderStage();
       setupStageParallax();
-      setupDepth();
       injectJsonLd();
       render();
       watchSession();
 
       if (window.AsaegSupport) window.AsaegSupport.init(state.store.support, getClient);
-    } catch (err) {
-      showMessage('Items could not be loaded. Please refresh the page.');
+    } catch {
+      showMessage('Live inventory could not be loaded right now. Please refresh the page.');
+      renderFaq();
     }
   }
 

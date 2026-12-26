@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://zayaiken21.github.io/asaeg-o/</loc>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://zayaiken21.github.io/asaeg-o/assets/images/og_share_banner_1798313153166.jpg</image:loc>
+      <image:title>Asaeg-o Store – Verified New and Used Deals</image:title>
+    </image:image>
   </url>
 </urlset>

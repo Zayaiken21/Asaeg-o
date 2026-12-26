@@ -1,20 +1,11 @@
 /* =====================================================================
-   admin-bar.js: the admin's customer inbox on the store
-   1. Settings
-   2. Connection (loads Supabase if the page has not)
-   3. Admin check and message loading
-   4. Help button and panel (bottom left, admins only)
-   5. Customer cards (slide between customers, read every message)
-   6. Start-up
-
-   Only a signed-in admin sees the Help button. For admins the customer
-   support widget is hidden (body.is-admin in site.css). Visitors and
-   customers never see anything here.
+   admin-bar.js: on-store admin customer inbox drawer
+   Shown only to signed-in admins. Replaces confirm() with inline action
+   confirmation so deletes work cleanly inside embedded previews.
    ===================================================================== */
 (function () {
   'use strict';
 
-  /* ---------- 1. Settings ---------- */
   var CONFIG = window.ASAEG_CONFIG || {};
   var DASHBOARD = 'dashboard.html';
   var INBOX_LIMIT = 100;
@@ -60,10 +51,9 @@
     if (ms <= 0) return 'Expired';
     var hours = Math.floor(ms / 3600000);
     var minutes = Math.floor((ms % 3600000) / 60000);
-    return 'Deleted in ' + hours + 'h ' + minutes + 'm';
+    return 'Auto-deletes in ' + hours + 'h ' + minutes + 'm';
   }
 
-  /* ---------- 2. Connection ---------- */
   function loadSupabase() {
     if (window.supabase) return Promise.resolve();
     return new Promise(function (resolve, reject) {
@@ -75,13 +65,11 @@
     });
   }
 
-  /* ---------- 3. Admin check and message loading ---------- */
   async function isAdmin(user) {
     var res = await sb.from('admins').select('user_id').eq('user_id', user.id).maybeSingle();
     return !res.error && Boolean(res.data);
   }
 
-  // Groups live messages by customer, newest customer first.
   function groupCustomers(rows) {
     var map = {};
     var order = [];
@@ -114,12 +102,10 @@
   }
 
   async function removeMessage(row) {
-    if (!confirm('Delete this message from ' + (row.email || 'this sender') + '? This cannot be undone.')) return;
     var res = await sb.from('support_messages').delete().eq('id', row.id);
     if (!res.error) refresh();
   }
 
-  /* ---------- 4. Help button and panel ---------- */
   function buildPanel() {
     launcher = el('button', 'ai-launch');
     launcher.type = 'button';
@@ -130,11 +116,11 @@
 
     panel = el('section', 'ai-panel');
     panel.id = 'adminInbox';
-    panel.setAttribute('aria-label', 'Customer chats');
+    panel.setAttribute('aria-label', 'Customer inbox');
     panel.hidden = true;
 
     var head = el('header', 'ai-head');
-    head.appendChild(el('strong', 'ai-title', 'Customer chats'));
+    head.appendChild(el('strong', 'ai-title', 'Admin Inbox'));
     countLabel = el('span', 'ai-count', '');
 
     var dash = el('a', 'ai-head-link', 'Dashboard');
@@ -142,7 +128,7 @@
 
     var close = el('button', 'ai-icon', '\u00d7');
     close.type = 'button';
-    close.setAttribute('aria-label', 'Close customer chats');
+    close.setAttribute('aria-label', 'Close inbox');
     close.addEventListener('click', function () { setPanelOpen(false); });
     head.append(countLabel, dash, close);
 
@@ -160,7 +146,6 @@
 
     track = el('div', 'ai-track');
     track.tabIndex = 0;
-    track.setAttribute('aria-label', 'Customers. Swipe, or use the arrows.');
     track.addEventListener('scroll', updatePosition, { passive: true });
     track.addEventListener('keydown', function (e) {
       if (e.key === 'ArrowRight') slide(1);
@@ -193,23 +178,20 @@
     }).length;
   }
 
-  /* ---------- 5. Customer cards ---------- */
   function renderCards(now) {
     var keep = track.scrollLeft;
     track.replaceChildren();
     if (!customers.length) {
-      track.appendChild(el('p', 'ai-empty', 'No customer chats right now.'));
+      track.appendChild(el('p', 'ai-empty', 'No open customer messages right now.'));
     } else {
       customers.forEach(function (c) { track.appendChild(buildCard(c, now)); });
     }
 
     var waiting = waitingCount();
-    // Green when customers are waiting, red when none are.
     var tone = waiting > 0 ? 'good' : 'bad';
-    countLabel.textContent = waiting + ' waiting';
-    countLabel.className = 'ai-count ' + tone;
+    countLabel.textContent = waiting + ' open';
     launcher.replaceChildren(
-      document.createTextNode('Help'),
+      document.createTextNode('Inbox'),
       el('span', 'ai-launch-count ' + tone, String(waiting))
     );
     track.scrollLeft = keep;
@@ -223,7 +205,7 @@
 
     var open = customer.messages.filter(function (m) { return !m.handled; }).length;
     var count = customer.messages.length + (customer.messages.length === 1 ? ' message' : ' messages');
-    var meta = el('p', 'ai-meta', count + ' | ' + open + ' open | Latest ' + formatNY(customer.messages[0].created_at));
+    var meta = el('p', 'ai-meta', count + ' · ' + open + ' open · ' + formatNY(customer.messages[0].created_at));
 
     var list = el('div', 'ai-messages');
     customer.messages.slice().reverse().forEach(function (row) { list.appendChild(buildMessage(row, now)); });
@@ -243,45 +225,49 @@
 
     if ((row.message || '').length > LONG_MESSAGE) {
       text.classList.add('is-clamped');
-      var more = el('button', 'ai-btn', 'Show full message');
+      var more = el('button', 'ai-btn', 'More');
       more.type = 'button';
       more.addEventListener('click', function () {
         var collapsed = text.classList.toggle('is-clamped');
-        more.textContent = collapsed ? 'Show full message' : 'Show less';
+        more.textContent = collapsed ? 'More' : 'Less';
       });
       actions.appendChild(more);
     }
 
-    var toggle = el('button', 'ai-btn', row.handled ? 'Reopen' : 'Mark handled');
+    var toggle = el('button', 'ai-btn', row.handled ? 'Reopen' : 'Done');
     toggle.type = 'button';
     toggle.addEventListener('click', function () { setHandled(row, !row.handled); });
+
     var del = el('button', 'ai-btn ai-danger', 'Delete');
     del.type = 'button';
-    del.addEventListener('click', function () { removeMessage(row); });
-    actions.append(toggle, del);
+    var armed = false;
+    del.addEventListener('click', function () {
+      if (!armed) {
+        armed = true;
+        del.textContent = 'Confirm?';
+        setTimeout(function () { armed = false; del.textContent = 'Delete'; }, 4000);
+        return;
+      }
+      removeMessage(row);
+    });
 
+    actions.append(toggle, del);
     item.append(top, text, actions);
     return item;
   }
 
-  /* Dashboard link beside Shop, added only for a signed-in admin.
-     Security comes from Supabase sign-in and row-level rules, not from
-     hiding this link: the dashboard shows no data without an admin session. */
   function addDashboardLink() {
-    var shop = document.querySelector('.site-nav a[href="#shop"]');
-    if (!shop || document.getElementById('adminNavLink')) return;
+    var nav = document.querySelector('.site-nav');
+    if (!nav || document.getElementById('adminNavLink')) return;
     var link = el('a', 'admin-nav-link', 'Dashboard');
     link.id = 'adminNavLink';
     link.href = DASHBOARD;
-    shop.insertAdjacentElement('afterend', link);
+    nav.appendChild(link);
   }
 
-  /* ---------- 6. Start-up and live sign-in ---------- */
   var adminActive = false;
   var timer = null;
 
-  // Turns the admin tools on for this session. Runs on page load and the moment
-  // an admin signs in, so nothing needs a refresh.
   async function applyAdmin(session) {
     if (adminActive || !session) return;
     try {
@@ -293,11 +279,10 @@
       await refresh();
       timer = setInterval(refresh, REFRESH_MS);
     } catch (err) {
-      /* the store works without admin tools */
+      /* storefront remains unaffected */
     }
   }
 
-  // Removes the admin tools when the admin signs out.
   function teardown() {
     adminActive = false;
     if (timer) clearInterval(timer);
@@ -319,12 +304,11 @@
       sb = window.AsaegSupabase || window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey);
       window.AsaegSupabase = sb;
       sb.auth.onAuthStateChange(function (event, session) {
-        // Defer so Supabase finishes its own work before we query.
         if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') setTimeout(function () { applyAdmin(session); }, 0);
         if (event === 'SIGNED_OUT') teardown();
       });
     } catch (err) {
-      /* the store works without admin tools */
+      /* ignore */
     }
   }
 

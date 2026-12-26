@@ -1,4 +1,6 @@
 User-agent: *
 Allow: /
+Allow: /assets/images/
 Disallow: /admin.html
-Sitemap: https://zayaiken21.github.io/asaeg-o/sitemap.xml
+Disallow: /dashboard.html
+Sitemap: /sitemap.xml

@@ -1,234 +1,468 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- Always open at the top on refresh. Pages with a #section link keep their jump. -->
   <script>
-    // A refresh always opens at the top: drop any #section from the address and stop the browser restoring its old position.
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
-    window.addEventListener('load', function () { window.scrollTo(0, 0); });
+    if (location.hash && !['#shop', '#marketplaces', '#how', '#faq'].includes(location.hash)) {
+      history.replaceState(null, '', location.pathname + location.search);
+    }
   </script>
-  <!-- =====================================================================
-       index.html: the storefront page
-       Structure
-         <head>          search-engine tags, stylesheet, scripts
-         <header>        brand and navigation
-         <main>
-           1. Hero      headline and featured showcase
-           2. Story     one short paragraph
-           3. Featured  side-by-side rail
-           4. Shop      search, filters and all items
-           5. How       three ordering steps
-           6. Questions FAQ (filled from settings)
-         <footer>
-         <dialog>        checkout and account
-         <aside>         customer support widget (bottom right by default)
-       Styles: assets/css/site.css
-       Scripts: assets/js/config.js, support.js, store.js
-       ===================================================================== -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Used and New Items for Sale | Asaeg-o Store</title>
-  <meta name="description" content="Shop used and new items from Asaeg-o. Each item shows its condition, price and stock. Pay by card with Stripe or by PayPal.">
-  <meta name="robots" content="index, follow, max-image-preview:large">
-  <link rel="canonical" href="https://zayaiken21.github.io/asaeg-o/">
+  <title>Asaeg-o Store – Verified Deals on Direct, eBay &amp; Amazon</title>
+  <meta name="description" content="Shop inspected new and pre-owned items with clear grading and live stock. Buy direct via Stripe or PayPal, or compare our eBay, Amazon, and Walmart prices.">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+  <meta name="theme-color" content="#0B1220">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="canonical" id="canonicalLink" href="/">
+
+  <!-- OpenGraph Social Card -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Asaeg-o Store">
-  <meta property="og:title" content="Used and New Items for Sale | Asaeg-o Store">
-  <meta property="og:description" content="Used and new items with clear condition, price and stock. Secure checkout with Stripe or PayPal.">
-  <meta property="og:url" content="https://zayaiken21.github.io/asaeg-o/">
-  <meta name="twitter:card" content="summary">
-  <meta name="theme-color" content="#0b1f3a">
+  <meta property="og:title" content="Asaeg-o Store – Verified Deals on Direct, eBay &amp; Amazon">
+  <meta property="og:description" content="Inspected new and pre-owned goods with transparent condition grading, live stock, and side-by-side prices across Direct, eBay, Amazon, and Walmart.">
+  <meta property="og:image" content="/assets/images/og_share_banner_1798313153166.jpg">
+  <meta property="og:image:width" content="1408">
+  <meta property="og:image:height" content="768">
+  <meta property="og:image:alt" content="Curated authenticated electronics, accessories, and gift packaging from Asaeg-o Store">
+  <meta property="og:url" id="ogUrl" content="/">
+
+  <!-- Twitter / X Large Summary Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Asaeg-o Store – Verified Deals on Direct, eBay &amp; Amazon">
+  <meta name="twitter:description" content="Shop inspected new and pre-owned goods. Buy direct with Stripe or PayPal, or compare our official eBay, Amazon, and Walmart listings.">
+  <meta name="twitter:image" content="/assets/images/og_share_banner_1798313153166.jpg">
+
+  <!-- Fonts: Plus Jakarta Sans (Display), DM Sans (Body), IBM Plex Mono (Prices/SKUs) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preconnect" href="https://lupfoaoqditaxjyquwiu.supabase.co" crossorigin>
   <link rel="dns-prefetch" href="https://lupfoaoqditaxjyquwiu.supabase.co">
-  <link rel="stylesheet" href="assets/css/site.css?v=20261220b">
-  <script src="assets/js/config.js?v=20261220b" defer></script>
-  <script src="assets/js/support.js?v=20261220b" defer></script>
-  <script src="assets/js/analytics.js?v=20261220b" defer></script>
-  <script src="assets/js/admin-bar.js?v=20261220b" defer></script>
-  <script src="assets/js/store.js?v=20261220b" defer></script>
-  <script src="assets/js/resin.js?v=20261220b" defer></script>
+  <link rel="preload" as="image" href="/assets/images/hero_showcase_editorial_1798313152978.jpg">
+
+  <link rel="stylesheet" href="assets/css/site.css?v=20261226a">
+  <script src="assets/js/config.js?v=20261226a" defer></script>
+  <script src="assets/js/support.js?v=20261226a" defer></script>
+  <script src="assets/js/analytics.js?v=20261226a" defer></script>
+  <script src="assets/js/admin-bar.js?v=20261226a" defer></script>
+  <script src="assets/js/store.js?v=20261226a" defer></script>
+  <script src="assets/js/resin.js?v=20261226a" defer></script>
+
+  <!-- Initial structured data (enriched dynamically with live products in store.js) -->
+  <script type="application/ld+json" id="baseJsonLd">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "name": "Asaeg-o Store",
+        "description": "Verified new and pre-owned goods sold direct and through official partner listings on eBay, Amazon, and Walmart."
+      },
+      {
+        "@type": "WebSite",
+        "name": "Asaeg-o Store"
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
   <a class="skip-link" href="#shop">Skip to items</a>
 
+  <!-- ===================== SLIM TRUST STRIP (non-sticky so mobile header stays compact) ===================== -->
+  <div class="trust-bar" role="region" aria-label="Store guarantees">
+    <div class="wrap trust-bar-inner">
+      <span class="trust-bar-item">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 2.5 4v4c0 3.3 2.3 5.6 5.5 6.5 3.2-.9 5.5-3.2 5.5-6.5V4L8 1.5Z"/><path d="m5.8 8.2 1.5 1.5 3.2-3.2"/></svg>
+        Inspected &amp; condition-graded
+      </span>
+      <span class="trust-bar-sep" aria-hidden="true">·</span>
+      <span class="trust-bar-item">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>
+        Stripe &amp; PayPal encrypted checkout
+      </span>
+      <span class="trust-bar-sep hide-sm" aria-hidden="true">·</span>
+      <span class="trust-bar-item hide-sm">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 11 0 5.5 5.5 0 0 0-11 0Z"/><path d="M8 2.5v11M2.5 8h11"/></svg>
+        Official eBay, Amazon &amp; Walmart partner
+      </span>
+    </div>
+  </div>
 
-  <!-- ===================== HEADER ===================== -->
+  <!-- ===================== 3-ZONE STICKY HEADER ===================== -->
   <header class="site-header">
     <div class="wrap header-row">
-      <a class="brand" href="#top" aria-label="Asaeg-o, home">
+      <a class="brand" href="#top" aria-label="Asaeg-o home">
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 48 48" focusable="false">
             <defs>
               <linearGradient id="logoGrad" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stop-color="#ffffff"/>
-                <stop offset=".5" stop-color="#67e8f9"/>
-                <stop offset="1" stop-color="#4ade80"/>
+                <stop offset="0" stop-color="#FFFFFF"/>
+                <stop offset=".55" stop-color="#BAE6FD"/>
+                <stop offset="1" stop-color="#38BDF8"/>
               </linearGradient>
               <linearGradient id="logoRing" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stop-color="#67e8f9"/>
-                <stop offset=".5" stop-color="#2563eb"/>
-                <stop offset="1" stop-color="#22c55e"/>
+                <stop offset="0" stop-color="#38BDF8"/>
+                <stop offset=".5" stop-color="#2563EB"/>
+                <stop offset="1" stop-color="#0EA5E9"/>
               </linearGradient>
-              <radialGradient id="logoDrop" cx=".35" cy=".3" r=".7">
-                <stop offset="0" stop-color="#ffffff"/>
-                <stop offset=".35" stop-color="#67e8f9"/>
-                <stop offset="1" stop-color="#2563eb"/>
+              <radialGradient id="logoDrop" cx=".34" cy=".28" r=".7">
+                <stop offset="0" stop-color="#FFFFFF"/>
+                <stop offset=".4" stop-color="#7DD3FC"/>
+                <stop offset="1" stop-color="#1D4ED8"/>
               </radialGradient>
             </defs>
-            <circle class="logo-ring" cx="24" cy="24" r="21" fill="none" stroke="url(#logoRing)" stroke-width="2" stroke-dasharray="34 12" stroke-linecap="round"/>
-            <path class="logo-letter" d="M13 37 L24 11 L35 37" fill="none" stroke="url(#logoGrad)" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <path class="logo-bar" d="M18.2 28.5 H29.8" stroke="#67e8f9" stroke-width="3.2" stroke-linecap="round"/>
-            <path class="logo-stream" d="M24 31.5 V38" stroke="#67e8f9" stroke-width="2.4" stroke-linecap="round"/>
-            <circle class="logo-drop" cx="24" cy="40" r="3.4" fill="url(#logoDrop)"/>
+            <circle class="logo-ring" cx="24" cy="24" r="20.5" fill="none" stroke="url(#logoRing)" stroke-width="1.6" stroke-dasharray="36 14" stroke-linecap="round"/>
+            <path class="logo-letter" d="M13.5 35.5 L24 11.5 L34.5 35.5" fill="none" stroke="url(#logoGrad)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path class="logo-bar" d="M18.6 27.6 H29.4" stroke="#7DD3FC" stroke-width="2.8" stroke-linecap="round"/>
+            <path class="logo-stream" d="M24 30.2 V37.2" stroke="#38BDF8" stroke-width="2.2" stroke-linecap="round"/>
+            <circle class="logo-drop" cx="24" cy="39.5" r="2.9" fill="url(#logoDrop)"/>
           </svg>
         </span>
         <span class="brand-word">Asaeg-o</span>
       </a>
+
       <nav class="site-nav" aria-label="Main">
         <a href="#shop">Shop</a>
+        <a class="hide-sm" href="#marketplaces">Marketplaces</a>
         <a class="hide-sm" href="#how">How it works</a>
-        <a class="hide-sm" href="#faq">Questions</a>
-        <button class="account-btn" type="button" id="acctBtn">Sign in</button>
+        <a class="hide-sm" href="#faq">FAQ</a>
       </nav>
+
+      <div class="header-actions">
+        <button class="account-btn" type="button" id="acctBtn">Sign in</button>
+      </div>
     </div>
   </header>
 
-  <!-- Resin pour: a liquid stream that grows as the visitor scrolls (assets/js/resin.js) -->
-  <div class="resin" id="resin" aria-hidden="true">
+  <!-- Sculpted liquid resin drip anchored dynamically beneath the A logo tip (assets/js/resin.js) -->
+  <div class="resin" id="resin" data-active="false" aria-hidden="true">
+    <span class="resin-meniscus"></span>
     <span class="resin-stream"><span class="resin-glint"></span></span>
     <span class="resin-bulb"></span>
-    <span class="resin-drop" style="animation-delay:0s"></span>
-    <span class="resin-drop" style="animation-delay:-1.1s;left:30%"></span>
-    <span class="resin-drop" style="animation-delay:-2.1s;left:68%"></span>
+    <span class="resin-droplet d1"></span>
+    <span class="resin-droplet d2"></span>
   </div>
 
   <main>
     <!-- ===================== 1. HERO ===================== -->
     <section class="hero" id="top" aria-labelledby="page-title">
-      <span class="orb orb-1" aria-hidden="true"></span>
-      <span class="orb orb-2" aria-hidden="true"></span>
+      <div class="hero-media" aria-hidden="true">
+        <img src="/assets/images/hero_showcase_editorial_1798313152978.jpg" alt="" loading="eager" fetchpriority="high" decoding="async">
+        <div class="hero-scrim"></div>
+      </div>
+
       <div class="wrap hero-grid">
         <div class="hero-copy">
-          <p class="eyebrow" id="heroEyebrow">Asaeg-o Store</p>
-          <h1 id="page-title"><span id="heroTitle">Pre-loved and new items, clearly priced</span></h1>
-          <p class="lead" id="heroLead">Each item shows its condition, price and stock before you buy.</p>
+          <p class="eyebrow" id="heroEyebrow">Verified Direct &amp; Partner Store</p>
+          <h1 id="page-title"><span id="heroTitle">Graded, authentic goods. Best price across every store.</span></h1>
+          <p class="lead" id="heroLead">Buy direct with encrypted Stripe or PayPal checkout, or compare our official eBay, Amazon, and Walmart listings before you commit.</p>
+
           <div class="cta-row">
-            <a class="btn btn-light" href="#shop">Shop all items</a>
-            <a class="btn btn-ghost" href="#how">How ordering works</a>
+            <a class="btn btn-primary" href="#shop">Shop all items</a>
+            <a class="btn btn-outline-light" href="#marketplaces">Compare marketplaces</a>
           </div>
+
+          <p class="hero-micro-trust">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>
+            <span>No account required to buy · Clear condition grading · Live stock counts</span>
+          </p>
         </div>
+
         <div class="stage" id="stage" aria-label="Featured items">
           <div class="stage-inner" id="stageInner"></div>
         </div>
       </div>
     </section>
 
-    <div class="wrap">
-      <!-- ===================== 2. STORY ===================== -->
-      <section class="story" aria-labelledby="story-title">
-        <article class="story-card">
-          <h2 id="story-title">Every item has a story</h2>
-          <p id="storyBody1">Each piece here is checked, described honestly and priced clearly. Take your time, compare, and reach out if you need a hand.</p>
-        </article>
-      </section>
+    <!-- ===================== 2. CONVERSION TRUST BAR ===================== -->
+    <section class="proof-strip" aria-label="Why shoppers trust Asaeg-o">
+      <div class="wrap proof-grid">
+        <div class="proof-item">
+          <svg class="proof-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 7v5c0 4.6 3.4 8.2 8 9.5 4.6-1.3 8-4.9 8-9.5V7l-8-4Z"/><path d="m9 12 2 2 4-4"/></svg>
+          <div>
+            <strong>Condition graded</strong>
+            <span>Every item checked &amp; honestly described</span>
+          </div>
+        </div>
+        <div class="proof-item">
+          <svg class="proof-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h13"/><circle cx="18" cy="14" r="3"/><path d="m20.2 16.2 1.8 1.8"/></svg>
+          <div>
+            <strong>Cross-store pricing</strong>
+            <span>Compare Direct, eBay, Amazon &amp; Walmart</span>
+          </div>
+        </div>
+        <div class="proof-item">
+          <svg class="proof-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+          <div>
+            <strong>Encrypted checkout</strong>
+            <span>Processed exclusively by Stripe &amp; PayPal</span>
+          </div>
+        </div>
+        <div class="proof-item">
+          <svg class="proof-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 10h4l2 3v4h-6z"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="17.5" cy="17.5" r="1.5"/></svg>
+          <div>
+            <strong>Guest-first ordering</strong>
+            <span>Zero forced sign-up or hidden fees</span>
+          </div>
+        </div>
+      </div>
+    </section>
 
-      <!-- ===================== 3. FEATURED ===================== -->
-      <section aria-labelledby="featured-title">
+    <div class="wrap">
+      <!-- ===================== 3. FEATURED RAIL ===================== -->
+      <section class="block" id="featured" aria-labelledby="featured-title" hidden>
         <div class="section-head">
           <div>
-            <h2 class="section" id="featured-title">Featured items</h2>
-            <p>Scroll side to side to browse.</p>
+            <p class="section-kicker">Hand-picked inventory</p>
+            <h2 class="section" id="featured-title">Featured drops</h2>
           </div>
           <div class="arrows">
-            <button class="arrow" type="button" id="railPrev" aria-label="Scroll featured items left">&#8592;</button>
-            <button class="arrow" type="button" id="railNext" aria-label="Scroll featured items right">&#8594;</button>
+            <button class="arrow" type="button" id="railPrev" aria-label="Scroll featured items left">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 15 7.5 10l5-5"/></svg>
+            </button>
+            <button class="arrow" type="button" id="railNext" aria-label="Scroll featured items right">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 15 12.5 10l-5-5"/></svg>
+            </button>
           </div>
         </div>
         <ul class="rail" id="rail" aria-label="Featured items"></ul>
       </section>
 
-      <!-- ===================== 4. SHOP ===================== -->
-      <section id="shop" aria-labelledby="shop-title">
-        <div class="section-head section-head-tight">
-          <h2 class="section" id="shop-title">All items</h2>
+      <!-- ===================== 4. CATALOG / SHOP ===================== -->
+      <section class="block" id="shop" aria-labelledby="shop-title">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">Live inventory</p>
+            <h2 class="section" id="shop-title">Shop all items</h2>
+          </div>
+          <p class="count" id="count" aria-live="polite">Loading inventory...</p>
         </div>
 
-        <div class="controls" role="search">
-          <label class="sr-only" for="q">Search items</label>
-          <input class="search" id="q" type="search" placeholder="Search items" autocomplete="off">
+        <div class="toolbar" role="search">
+          <div class="search-wrap">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 3.3 3.3"/></svg>
+            <label class="sr-only" for="q">Search items</label>
+            <input class="search" id="q" type="search" placeholder="Search by item name, condition, or SKU..." autocomplete="off">
+          </div>
           <label class="sr-only" for="sort">Sort items</label>
-          <select id="sort">
+          <select id="sort" class="sort-select">
             <option value="featured">Sort: Featured</option>
-            <option value="price-asc">Price: low to high</option>
-            <option value="price-desc">Price: high to low</option>
+            <option value="price-asc">Price: Low to high</option>
+            <option value="price-desc">Price: High to low</option>
             <option value="title">Name: A to Z</option>
           </select>
         </div>
-        <div class="controls">
-          <div class="segment" role="group" aria-label="Filter by condition" id="conditionFilter"></div>
-        </div>
-        <div class="controls">
-          <div class="segment" role="group" aria-label="Filter by where it was listed" id="platformFilter"></div>
+
+        <div class="filter-bar">
+          <div class="filter-group">
+            <span class="filter-label">Condition</span>
+            <div class="segment" role="group" aria-label="Filter by condition" id="conditionFilter"></div>
+          </div>
+          <div class="filter-group">
+            <span class="filter-label">Store</span>
+            <div class="segment" role="group" aria-label="Filter by where it was listed" id="platformFilter"></div>
+          </div>
         </div>
 
-        <p class="count" id="count" aria-live="polite">Loading items...</p>
-        <ul class="grid" id="grid"><li class="empty">Loading items...</li></ul>
+        <ul class="grid" id="grid"><li class="empty">Loading live inventory...</li></ul>
         <div class="more-row">
-          <button class="chip-btn more" type="button" id="more" hidden>Show more items</button>
+          <button class="btn btn-secondary more" type="button" id="more" hidden>Load more items</button>
         </div>
       </section>
 
-      <!-- ===================== 5. HOW IT WORKS ===================== -->
-      <section id="how" aria-labelledby="how-title">
-        <h2 class="section" id="how-title">How ordering works</h2>
-        <ol class="steps">
-          <li>
-            <div class="step-num">1</div>
-            <h3>Choose an item</h3>
-            <p>Check the condition, price and stock on the item.</p>
-          </li>
-          <li>
-            <div class="step-num">2</div>
-            <h3>Pick how to pay</h3>
-            <p>Pay by card with Stripe or with PayPal.</p>
-          </li>
-          <li>
-            <div class="step-num">3</div>
-            <h3>Finish securely</h3>
-            <p>You complete payment on the provider's secure page.</p>
-          </li>
-        </ol>
+      <!-- ===================== 5. PARTNER MARKETPLACES ===================== -->
+      <section class="block marketplaces" id="marketplaces" aria-labelledby="marketplaces-title">
+        <div class="market-split">
+          <div class="market-copy">
+            <p class="section-kicker">Multi-channel transparency</p>
+            <h2 class="section" id="marketplaces-title">Buy direct or shop our official partner stores</h2>
+            <p class="section-sub">Many items are listed simultaneously on eBay, Amazon, and Walmart so you can use your preferred buyer protection, gift cards, or shipping membership—at the lowest verified price.</p>
+
+            <div class="partner-list">
+              <div class="partner-row">
+                <div>
+                  <h3>eBay Store</h3>
+                  <p>Backed by eBay Money Back Guarantee &amp; verified seller history.</p>
+                </div>
+                <a class="partner-link" id="mpEbay" href="#shop">Browse items</a>
+              </div>
+              <div class="partner-row">
+                <div>
+                  <h3>Amazon Storefront</h3>
+                  <p>Fast Prime-eligible fulfillment and A-to-z Guarantee on eligible listings.</p>
+                </div>
+                <a class="partner-link" id="mpAmazon" href="#shop">Browse items</a>
+              </div>
+              <div class="partner-row">
+                <div>
+                  <h3>Walmart Marketplace</h3>
+                  <p>Convenient doorstep delivery and Walmart+ benefits where listed.</p>
+                </div>
+                <a class="partner-link" id="mpWalmart" href="#shop">Browse items</a>
+              </div>
+            </div>
+
+            <p class="affiliate-note" id="affiliateNote">Transparency note: When you purchase through our partner links on eBay, Amazon, or Walmart, Asaeg-o may earn a small referral commission at zero extra cost to you.</p>
+          </div>
+
+          <figure class="market-figure">
+            <img src="/assets/images/marketplace_packaging_craft_1798313153967.jpg" alt="Carefully packed midnight-navy shipping box with protective tissue paper and foam insert" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          </figure>
+        </div>
       </section>
 
-      <!-- ===================== 6. QUESTIONS ===================== -->
-      <section id="faq" aria-labelledby="faq-title">
-        <h2 class="section" id="faq-title">Questions</h2>
+      <!-- ===================== 6. INSPECTION STORY & HOW IT WORKS ===================== -->
+      <section class="block story-split" id="how" aria-labelledby="how-title">
+        <figure class="story-figure">
+          <img src="/assets/images/inspection_quality_studio_1798313153516.jpg" alt="Specialist in slate inspection gloves carefully grading a metal camera lens with a jeweler loupe" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+        </figure>
+        <div class="story-content">
+          <p class="section-kicker" id="storyTitle">Every item has a story</p>
+          <h2 class="section" id="how-title">How ordering works in three simple steps</h2>
+          <p class="section-sub" id="storyBody1">Each piece is inspected, graded honestly, and priced clearly before it ever hits the storefront. No guessing, no surprise condition flaws, and no forced account signup.</p>
+
+          <ol class="steps-clean">
+            <li>
+              <span class="step-idx">01</span>
+              <div>
+                <h3>Inspect the grade &amp; stock</h3>
+                <p>Tap any item to inspect full photography, SKU, condition grade, and live stock availability.</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-idx">02</span>
+              <div>
+                <h3>Choose direct or partner checkout</h3>
+                <p>Compare our direct price against eBay, Amazon, or Walmart listings whenever available.</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-idx">03</span>
+              <div>
+                <h3>Pay with full buyer protection</h3>
+                <p>Complete payment securely on Stripe, PayPal, or your chosen marketplace—your card never touches our servers.</p>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- ===================== 7. FAQ ===================== -->
+      <section class="block faq-section" id="faq" aria-labelledby="faq-title">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">Answers before you buy</p>
+            <h2 class="section" id="faq-title">Frequently asked questions</h2>
+          </div>
+        </div>
         <div class="faq-list" id="faqList"></div>
       </section>
     </div>
   </main>
 
-  <!-- ===================== FOOTER ===================== -->
+  <!-- ===================== FOOTER WITH TRUST & PAYMENT BADGES ===================== -->
   <footer class="site-footer">
-    <div class="wrap foot-row">
-      <div>
-        <strong id="footName">Asaeg-o Store</strong>
-        <div class="copy" id="copyright">Used and new items.</div>
+    <div class="wrap">
+      <div class="footer-trust-row" aria-label="Accepted payments and buyer protections">
+        <div class="trust-badges-label">Verified checkout &amp; official marketplaces</div>
+        <div class="trust-badges-grid">
+          <span class="t-badge" aria-label="256-bit SSL Encrypted">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>
+            256-bit SSL
+          </span>
+          <span class="t-badge" aria-label="Stripe">
+            <svg viewBox="0 0 24 16" aria-hidden="true"><rect x="1" y="1" width="22" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><text x="12" y="11" text-anchor="middle" font-size="7" font-weight="700" fill="currentColor" font-family="Plus Jakarta Sans, sans-serif">stripe</text></svg>
+            Stripe
+          </span>
+          <span class="t-badge" aria-label="PayPal">
+            <svg viewBox="0 0 24 16" aria-hidden="true"><rect x="1" y="1" width="22" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><text x="12" y="10.8" text-anchor="middle" font-size="5.8" font-weight="700" fill="currentColor" font-family="Plus Jakarta Sans, sans-serif">PayPal</text></svg>
+            PayPal
+          </span>
+          <span class="t-badge" aria-label="Visa">Visa</span>
+          <span class="t-badge" aria-label="Mastercard">Mastercard</span>
+          <span class="t-badge" aria-label="American Express">Amex</span>
+          <span class="t-badge" aria-label="eBay Partner">eBay Partner</span>
+          <span class="t-badge" aria-label="Amazon Storefront">Amazon</span>
+          <span class="t-badge" aria-label="Walmart Marketplace">Walmart</span>
+        </div>
       </div>
-      <nav class="foot-nav" aria-label="Footer">
-        <a href="#shop">Shop</a>
-        <a href="#faq">Questions</a>
-      </nav>
+
+      <div class="foot-main">
+        <div class="foot-brand">
+          <strong id="footName">Asaeg-o Store</strong>
+          <p class="foot-desc">Inspected new and pre-owned goods sold direct and through verified partner listings on eBay, Amazon, and Walmart.</p>
+          <div class="foot-contact" id="footContact"></div>
+        </div>
+
+        <nav class="foot-cols" aria-label="Footer">
+          <div class="foot-col">
+            <h4>Shop</h4>
+            <a href="#shop">All items</a>
+            <a href="#featured">Featured drops</a>
+            <a href="#marketplaces">Partner stores</a>
+          </div>
+          <div class="foot-col">
+            <h4>Help</h4>
+            <a href="#how">How ordering works</a>
+            <a href="#faq">FAQ &amp; policies</a>
+          </div>
+        </nav>
+      </div>
+
+      <div class="foot-bottom">
+        <div class="copy" id="copyright">&copy; Asaeg-o Store. All rights reserved.</div>
+        <div class="foot-disclosure">As an affiliate &amp; marketplace partner, we may earn commissions from qualifying purchases on linked third-party stores.</div>
+      </div>
     </div>
   </footer>
 
-  <!-- ===================== CHECKOUT DIALOG ===================== -->
+  <!-- ===================== PRODUCT DETAIL & COMPARE MODAL ===================== -->
+  <dialog id="productModal" class="product-dialog" aria-labelledby="pmTitle">
+    <button class="dlg-close" type="button" id="pmClose" aria-label="Close item details">&times;</button>
+    <div class="pm-layout">
+      <div class="pm-media" id="pmMedia"></div>
+      <div class="pm-body">
+        <p class="pm-meta" id="pmMeta"></p>
+        <h2 id="pmTitle" class="pm-title"></h2>
+        <div class="pm-price-row">
+          <span class="pm-price" id="pmPrice"></span>
+          <span class="pm-stock" id="pmStock"></span>
+        </div>
+        <p class="pm-desc" id="pmDesc"></p>
+
+        <div class="pm-actions">
+          <button class="btn btn-primary pm-buy" type="button" id="pmBuyBtn">Buy direct</button>
+        </div>
+
+        <div class="pm-compare" id="pmCompare" hidden>
+          <h3 class="pm-compare-title">Also available on our partner stores</h3>
+          <div class="pm-compare-list" id="pmCompareList"></div>
+          <p class="pm-affiliate-note">Buying via partner links may earn Asaeg-o a small commission at no extra cost to you.</p>
+        </div>
+
+        <div class="pm-trust-row">
+          <span>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 2.5 4v4c0 3.3 2.3 5.6 5.5 6.5 3.2-.9 5.5-3.2 5.5-6.5V4L8 1.5Z"/><path d="m5.8 8.2 1.5 1.5 3.2-3.2"/></svg>
+            Verified condition
+          </span>
+          <span>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>
+            Stripe &amp; PayPal protected
+          </span>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ===================== CHECKOUT DIALOG (GUEST-FIRST) ===================== -->
   <dialog id="checkout" aria-labelledby="checkoutTitle">
     <div class="pay">
       <div class="pay-summary">
-        <h2 id="checkoutTitle">Your order</h2>
+        <h2 id="checkoutTitle">Order summary</h2>
         <div class="pay-item">
           <div class="thumb" id="sumThumb"></div>
           <div>
@@ -237,28 +471,36 @@
           </div>
         </div>
         <div class="lines">
-          <div><span>Item price</span><span id="sumPrice"></span></div>
-          <div><span>Quantity</span><span>1</span></div>
+          <div><span>Item price</span><span class="mono-num" id="sumPrice"></span></div>
+          <div><span>Quantity</span><span class="mono-num">1</span></div>
           <div><span>Shipping</span><span id="sumShip">Confirmed by provider</span></div>
-          <div class="total"><span>Total</span><span id="sumTotal"></span></div>
+          <div class="total"><span>Total</span><span class="mono-num" id="sumTotal"></span></div>
         </div>
         <div class="pay-detail">
           <span id="sumStock"></span>
-          <span id="sumItemId"></span>
+          <span class="mono-num" id="sumItemId"></span>
+        </div>
+        <div class="pay-summary-badges">
+          <span>256-bit SSL Encrypted</span>
+          <span>·</span>
+          <span>Buyer Protection</span>
         </div>
       </div>
 
       <form method="dialog" class="pay-choice" id="checkoutForm">
-        <button class="close" type="button" id="closeBtn" aria-label="Close checkout">&times;</button>
+        <button class="dlg-close" type="button" id="closeBtn" aria-label="Close checkout">&times;</button>
         <h2>Choose how to pay</h2>
-        <p class="lead">Select a method, then continue to its secure page.</p>
+        <p class="lead">Guest checkout enabled—no account required. Select your preferred provider below.</p>
         <div class="methods" role="radiogroup" aria-labelledby="checkoutTitle" id="opts"></div>
         <div class="next" id="nextNote"></div>
         <div class="pay-actions">
-          <button class="pay-go" type="button" id="continue">Continue</button>
+          <button class="btn btn-primary pay-go" type="button" id="continue">Continue to secure checkout</button>
           <button class="pay-back" type="button" id="cancel">Back to items</button>
         </div>
-        <p class="pay-secure">Card and PayPal details are entered only on the provider's secure page.</p>
+        <p class="pay-secure">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>
+          Card and PayPal credentials are entered only on Stripe or PayPal's encrypted page.
+        </p>
       </form>
     </div>
   </dialog>
@@ -266,25 +508,26 @@
   <!-- ===================== ACCOUNT DIALOG ===================== -->
   <dialog id="account" aria-labelledby="accountTitle">
     <div class="acct-box">
+      <button class="dlg-close" type="button" id="acctCloseIcon" aria-label="Close account">&times;</button>
       <div id="signedOut">
         <h2 id="accountTitle">Sign in to your account</h2>
-        <p class="lead" id="authLead">Sign in to keep track of your details.</p>
+        <p class="lead" id="authLead">Optional—sign in to manage your details or access store tools.</p>
         <form id="authForm">
           <label for="authEmail">Email</label>
           <input id="authEmail" type="email" required autocomplete="email">
           <label for="authPassword">Password</label>
           <input id="authPassword" type="password" required minlength="8" autocomplete="current-password">
-          <button class="btn-blue" type="submit" id="authSubmit">Sign in</button>
+          <button class="btn btn-primary btn-full" type="submit" id="authSubmit">Sign in</button>
         </form>
         <div class="form-msg" id="authMsg" role="status"></div>
         <button class="link-btn" type="button" id="authToggle">New here? Create an account</button>
-        <button class="link-btn" type="button" id="authClose">Close</button>
+        <button class="link-btn muted" type="button" id="authClose">Close</button>
       </div>
       <div id="signedIn" hidden>
         <h2>Your account</h2>
         <p class="lead" id="whoEmail"></p>
-        <button class="btn-blue" type="button" id="signOut">Sign out</button>
-        <button class="link-btn" type="button" id="signedInClose">Close</button>
+        <button class="btn btn-primary btn-full" type="button" id="signOut">Sign out</button>
+        <button class="link-btn muted" type="button" id="signedInClose">Close</button>
       </div>
     </div>
   </dialog>
@@ -318,7 +561,7 @@
           <label for="supportWebsite">Leave this field empty</label>
           <input id="supportWebsite" name="website" tabindex="-1" autocomplete="off">
         </div>
-        <button class="support-send" id="supportSend" type="submit">Send message</button>
+        <button class="btn btn-primary btn-full support-send" id="supportSend" type="submit">Send message</button>
         <p class="support-status" id="supportStatus" role="status"></p>
       </form>
     </div>
@@ -328,6 +571,6 @@
     </button>
   </aside>
 
-  <noscript><p class="noscript">This store needs JavaScript to show items.</p></noscript>
+  <noscript><p class="noscript">This store needs JavaScript to display live inventory.</p></noscript>
 </body>
 </html>
