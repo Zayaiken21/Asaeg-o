@@ -259,7 +259,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   color: #7DD3FC !important;
   font-weight: 600 !important;
 }
-.header-actions { display: flex; align-items: center; flex-shrink: 0; }
+.header-actions { display: flex; align-items: center; gap: 16px; flex-shrink: 0; }
 .account-btn {
   display: inline-flex;
   align-items: center;
@@ -2198,6 +2198,7 @@ dialog[open] { animation: modal-in 180ms var(--ease) both; }
   }
   .pp-offer { flex-direction: column; align-items: stretch; }
   .pp-install-action { align-self: flex-start; }
+  .header-actions { gap: 8px; }
   .install-header-btn { padding: 5px 10px; font-size: 11.5px; }
 }
 
