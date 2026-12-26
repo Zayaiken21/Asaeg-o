@@ -3,7 +3,7 @@
  * - Stale-while-revalidate for same-origin static assets & icons
  * - Never intercepts Supabase API calls, checkout redirects, or admin pages
  */
-const CACHE_NAME = 'asaeg-o-v20261226k';
+const CACHE_NAME = 'asaeg-o-v20261226l';
 const PRECACHE_URLS = [
   '/',
   '/manifest.webmanifest',

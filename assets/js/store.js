@@ -625,6 +625,57 @@
       compareBox.hidden = true;
     }
 
+    const pmShipHint = $('pmShipHint');
+    if (pmShipHint) {
+      const com = getCommerceConfig();
+      if (com.freeThreshold > 0) {
+        if (finalPrice >= com.freeThreshold) {
+          pmShipHint.hidden = false;
+          pmShipHint.textContent = 'Qualifies for free standard shipping';
+        } else {
+          pmShipHint.hidden = false;
+          pmShipHint.textContent = 'Free standard shipping on orders over ' + money(com.freeThreshold);
+        }
+      } else {
+        pmShipHint.hidden = true;
+      }
+    }
+
+    const upsellBox = $('pmUpsell');
+    const upsellList = $('pmUpsellList');
+    if (upsellBox && upsellList) {
+      const candidates = state.products
+        .filter((p) => p.id !== item.id && p.quantity > 0)
+        .sort((a, b) => {
+          const sameA = a.platform === item.platform ? -1 : 0;
+          const sameB = b.platform === item.platform ? -1 : 0;
+          if (sameA !== sameB) return sameA - sameB;
+          return Math.abs(a.price - item.price) - Math.abs(b.price - item.price);
+        })
+        .slice(0, 3);
+      upsellList.replaceChildren();
+      if (candidates.length) {
+        candidates.forEach((u) => {
+          const btn = make('button', 'pm-upsell-card');
+          btn.type = 'button';
+          btn.setAttribute('aria-label', 'View ' + u.title);
+          const th = make('div', 'pm-upsell-thumb');
+          th.appendChild(makeProductImage(u, false));
+          const meta = make('div', 'pm-upsell-meta');
+          meta.append(
+            make('span', 'pm-upsell-name', u.title),
+            make('span', 'pm-upsell-price mono-num', money(u.price))
+          );
+          btn.append(th, meta);
+          btn.addEventListener('click', () => openProductDetail(u));
+          upsellList.appendChild(btn);
+        });
+        upsellBox.hidden = false;
+      } else {
+        upsellBox.hidden = true;
+      }
+    }
+
     const pmDlg = $('productModal');
     pmDlg.showModal();
     pmDlg.scrollTop = 0;
@@ -1156,7 +1207,8 @@
       tax: pr.tax,
       total: pr.total,
       paymentMethod,
-      address: pr.shipOpt.id === 'pickup' ? 'Local Pickup' : String(customer.fullAddress || '').slice(0, 200),
+      phone: String(customer.phone || '').slice(0, 32),
+      address: pr.shipOpt.id === 'pickup' ? 'Local Pickup' : String(customer.fullAddress || '').slice(0, 180),
       status: 'pending'
     };
     const msg = ORDER_MARKER + JSON.stringify(payloadObj);
@@ -1203,6 +1255,8 @@
 
       const name = ($('ckName').value || '').trim();
       const email = ($('ckEmail').value || '').trim();
+      const phone = ($('ckPhone') ? $('ckPhone').value : '').trim();
+      const phoneDigits = phone.replace(/\D/g, '');
       const address = ($('ckAddress').value || '').trim();
       const city = ($('ckCity').value || '').trim();
       const stateVal = ($('ckState').value || '').trim();
@@ -1210,6 +1264,7 @@
 
       if (!name) { setCkErr('Please enter your full name.'); $('ckName').focus(); return; }
       if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setCkErr('Please enter a valid email for your receipt.'); $('ckEmail').focus(); return; }
+      if (phoneDigits.length < 7) { setCkErr('Please enter a valid phone number for shipping updates.'); if ($('ckPhone')) $('ckPhone').focus(); return; }
       if (pr.shipOpt.id !== 'pickup' && (!address || !city || !zip)) {
         setCkErr('Please enter your shipping address, city, and ZIP code.');
         if (!address) $('ckAddress').focus();
@@ -1224,7 +1279,12 @@
       btn.textContent = 'Preparing secure checkout...';
 
       const fullAddress = [address, [city, stateVal].filter(Boolean).join(', '), zip].filter(Boolean).join(' · ');
-      const orderId = await recordOrder(state.selected, pr, choice.value, { name, email, fullAddress });
+      const orderId = await recordOrder(state.selected, pr, choice.value, { name, email, phone, fullAddress });
+
+      // Permanently retire the one-time 5% Home Screen reward after its first use
+      if (pr.pct > 0 && window.AsaegPromos && window.AsaegPromos.markHomeScreenRewardUsed) {
+        window.AsaegPromos.markHomeScreenRewardUsed();
+      }
 
       if (window.AsaegAnalytics) {
         window.AsaegAnalytics.track('checkout', choice.value + ' | ' + state.selected.id + ' | $' + pr.total.toFixed(2));

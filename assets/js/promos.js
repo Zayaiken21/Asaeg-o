@@ -7,6 +7,7 @@
   'use strict';
 
   var STORAGE_LEGACY_INSTALLED = 'asaeg_homescreen_installed';
+  var STORAGE_HOME5_USED = 'asaeg_home5_used_v1';
   var STORAGE_NEWSLETTER = 'asaeg_newsletter_joined';
   var STORAGE_NEWSLETTER_EMAIL = 'asaeg_newsletter_email';
   var SESSION_POPUP_SEEN = 'asaeg_promo_popup_closed';
@@ -78,8 +79,18 @@
     return /Android/i.test(navigator.userAgent || '');
   }
 
+  function isHomeScreenRewardUsed() {
+    return safeGet(localStorage, STORAGE_HOME5_USED) === '1';
+  }
+
+  function markHomeScreenRewardUsed() {
+    safeSet(localStorage, STORAGE_HOME5_USED, '1');
+    emitChange();
+  }
+
   function isHomeScreenActive() {
     if (!cfg.homeScreenEnabled) return false;
+    if (isHomeScreenRewardUsed()) return false;
     return isRunningInHomeScreenApp();
   }
 
@@ -158,26 +169,27 @@
 
   function syncInstallButtons() {
     var inApp = isRunningInHomeScreenApp();
+    var used = isHomeScreenRewardUsed();
     var pct = Number(cfg.homeScreenPercent) || 5;
 
     var headerBtn = $('installAppBtn');
     if (headerBtn) {
-      if (inApp || !cfg.homeScreenEnabled) {
+      if (inApp || used || !cfg.homeScreenEnabled) {
         headerBtn.hidden = true;
       } else {
         headerBtn.hidden = false;
         headerBtn.textContent = 'Save ' + pct + '%';
-        headerBtn.setAttribute('aria-label', 'Add Asaeg-o to your home screen to get ' + pct + '% off inside the app');
+        headerBtn.setAttribute('aria-label', 'Add Asaeg-o to your home screen to get ' + pct + '% off your first in-app order');
       }
     }
 
     var footerBtn = $('footerInstallBtn');
     if (footerBtn) {
-      if (inApp || !cfg.homeScreenEnabled) {
+      if (inApp || used || !cfg.homeScreenEnabled) {
         footerBtn.hidden = true;
       } else {
         footerBtn.hidden = false;
-        footerBtn.textContent = 'Add to Home Screen — ' + pct + '% off in app';
+        footerBtn.textContent = 'Add to Home Screen — ' + pct + '% off first order';
       }
     }
   }
@@ -693,13 +705,13 @@
 
     var body = make('div', 'pp-body');
 
-    // Offer 1: Home Screen (5% Direct Only inside actual Home Screen app)
-    if (cfg.homeScreenEnabled && !isRunningInHomeScreenApp()) {
+    // Offer 1: Home Screen (5% Direct Only, one-time first order inside Home Screen app)
+    if (cfg.homeScreenEnabled && !isRunningInHomeScreenApp() && !isHomeScreenRewardUsed()) {
       var directRow = make('div', 'pp-offer');
       var directCopy = make('div', 'pp-offer-copy');
       directCopy.append(
-        make('strong', '', directPct + '% off Asaeg-o direct'),
-        make('span', '', 'Applies only when launched from your Home Screen icon. Partner stores excluded.')
+        make('strong', '', directPct + '% off first app order'),
+        make('span', '', 'One-time reward when launched from your Home Screen icon. Partner stores excluded.')
       );
       var installBtn = make('button', 'btn btn-secondary pp-install-action', 'Add icon');
       installBtn.type = 'button';
@@ -789,7 +801,7 @@
     if (!cfg.homeScreenEnabled && !cfg.partnerEnabled) return;
     if (document.body.classList.contains('is-admin')) return;
     if (safeGet(sessionStorage, SESSION_POPUP_SEEN) === '1') return;
-    if (isNewsletterJoined() && isRunningInHomeScreenApp()) return;
+    if (isNewsletterJoined() && (isRunningInHomeScreenApp() || isHomeScreenRewardUsed())) return;
 
     setTimeout(function () {
       if (document.body.classList.contains('is-admin')) return;
@@ -847,6 +859,8 @@
   window.AsaegPromos = {
     init: init,
     isHomeScreenActive: isHomeScreenActive,
+    isHomeScreenRewardUsed: isHomeScreenRewardUsed,
+    markHomeScreenRewardUsed: markHomeScreenRewardUsed,
     isStandaloneMode: isRunningInHomeScreenApp,
     isNewsletterJoined: isNewsletterJoined,
     getDirectDiscountPercent: getDirectDiscountPercent,

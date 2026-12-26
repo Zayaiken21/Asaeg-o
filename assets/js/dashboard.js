@@ -515,11 +515,22 @@
       var cEmail = document.createElement('div');
       cEmail.className = 'hint';
       cEmail.textContent = row.email || '';
+      custTd.append(cName, cEmail);
+      if (ord.phone) {
+        var cPhone = document.createElement('a');
+        cPhone.className = 'hint mono';
+        cPhone.style.display = 'inline-block';
+        cPhone.style.color = 'var(--accent)';
+        cPhone.style.textDecoration = 'none';
+        cPhone.href = 'tel:' + String(ord.phone).replace(/[^\d+]/g, '');
+        cPhone.textContent = String(ord.phone);
+        custTd.appendChild(cPhone);
+      }
       var cAddr = document.createElement('div');
       cAddr.className = 'hint';
       cAddr.style.maxWidth = '220px';
       cAddr.textContent = (ord.shippingMethod ? ord.shippingMethod + ' · ' : '') + (ord.address || '—');
-      custTd.append(cName, cEmail, cAddr);
+      custTd.appendChild(cAddr);
 
       var itemTd = document.createElement('td');
       var iTitle = document.createElement('div');
@@ -568,7 +579,7 @@
 
       var copyAddr = Object.assign(document.createElement('button'), { type: 'button', className: 'ghost small', textContent: 'Copy addr' });
       copyAddr.addEventListener('click', function () {
-        var txt = [row.name, ord.address, row.email].filter(Boolean).join('\n');
+        var txt = [row.name, ord.address, ord.phone ? 'Phone: ' + ord.phone : '', row.email].filter(Boolean).join('\n');
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(txt).then(function () {
             copyAddr.textContent = 'Copied';
