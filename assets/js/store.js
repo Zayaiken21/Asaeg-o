@@ -121,6 +121,28 @@
     return offers;
   }
 
+  function readMediaForSku(sku) {
+    const map = (state.store.productMedia && typeof state.store.productMedia === 'object')
+      ? state.store.productMedia
+      : {};
+    const raw = map[sku];
+    if (!raw || typeof raw !== 'object') return null;
+    const modelUrl = safeUrl(raw.modelUrl);
+    const spinFrames = Array.isArray(raw.spinFrames)
+      ? raw.spinFrames.map((f) => ({ url: safeUrl(f && f.url), label: String((f && f.label) || '') })).filter((f) => f.url)
+      : [];
+    const anglePhotos = Array.isArray(raw.anglePhotos)
+      ? raw.anglePhotos.map((f) => ({ url: safeUrl(f && f.url), label: String((f && f.label) || '') })).filter((f) => f.url)
+      : [];
+    if (!modelUrl && !spinFrames.length && !anglePhotos.length) return null;
+    return {
+      modelUrl,
+      spinFrames,
+      anglePhotos,
+      spinMode: raw.spinMode === 'pendulum' ? 'pendulum' : 'loop'
+    };
+  }
+
   function mapRow(row) {
     return {
       id: row.sku,
@@ -134,7 +156,8 @@
       sourceUrl: safeUrl(row.source_url),
       affiliateUrl: safeUrl(row.affiliate_url),
       stripeLink: safeUrl(row.stripe_link),
-      offers: buildOffersForItem(row)
+      offers: buildOffersForItem(row),
+      media: readMediaForSku(row.sku)
     };
   }
 
@@ -174,8 +197,16 @@
     const box = make('div', 'media-fallback');
     box.setAttribute('aria-hidden', 'true');
     const initial = (title || 'A').trim().charAt(0).toUpperCase();
-    box.append(document.createTextNode(initial), make('span', '', 'Photo updating'));
+    box.append(document.createTextNode(initial), make('span', '', 'Image coming soon'));
     return box;
+  }
+
+  function cardMediaLabel(item) {
+    if (!item.media) return '';
+    if (item.media.modelUrl) return '3D View';
+    if (item.media.spinFrames.length > 1) return '360° View';
+    if (item.media.anglePhotos.length > 0) return item.media.anglePhotos.length + ' Angles';
+    return '';
   }
 
   /* Product Cards */
@@ -193,7 +224,8 @@
     media.appendChild(hit);
 
     const body = make('div', 'body');
-    const metaParts = [item.condition, platformLabel(item.platform), item.id].filter(Boolean);
+    const mediaTag = cardMediaLabel(item);
+    const metaParts = [item.condition, platformLabel(item.platform), mediaTag, item.id].filter(Boolean);
     const meta = make('div', 'meta', metaParts.join(' · '));
 
     const titleBtn = make('button', 'title-btn');
@@ -244,23 +276,167 @@
     return li;
   }
 
-  /* Product Detail & Multi-Marketplace Price Compare Modal */
+  let activeMediaHandle = null;
+  function disposeActiveMedia() {
+    if (activeMediaHandle && typeof activeMediaHandle.dispose === 'function') {
+      activeMediaHandle.dispose();
+    }
+    activeMediaHandle = null;
+  }
+
+  /* Product Detail: Photo / 360° Spin / Multi-Angle / 3D View + Price Compare */
+  function mountDetailStage(item, mode) {
+    disposeActiveMedia();
+    const stage = $('pmStage');
+    const anglesBox = $('pmAngles');
+    const note = $('pmNote');
+    const tabs = $('pmTabs');
+    if (!stage) return;
+
+    tabs.querySelectorAll('button').forEach((b) => {
+      b.setAttribute('aria-selected', String(b.dataset.mode === mode));
+    });
+
+    const m = item.media;
+    const allAngles = [];
+    if (item.image) allAngles.push({ url: item.image, label: 'Primary' });
+    if (m && m.anglePhotos.length) {
+      m.anglePhotos.forEach((p) => {
+        if (!allAngles.some((x) => x.url === p.url)) allAngles.push(p);
+      });
+    }
+
+    anglesBox.hidden = true;
+    anglesBox.replaceChildren();
+    stage.className = 'pm-stage';
+
+    if (mode === '3d') {
+      stage.classList.add('is-interactive');
+      note.textContent = 'Drag to rotate · Scroll or pinch to zoom';
+      if (window.AsaegViewer3D) {
+        activeMediaHandle = window.AsaegViewer3D.mountModelViewer(stage, {
+          modelUrl: m && m.modelUrl ? m.modelUrl : '',
+          imageUrl: item.image,
+          autoRotate: false,
+          item: {
+            id: item.id,
+            title: item.title,
+            condition: item.condition,
+            platform: platformLabel(item.platform),
+            priceLabel: money(item.price)
+          },
+          onInspect: item.image ? () => openFullPhoto({ title: item.title, condition: item.condition, image: item.image }) : null
+        });
+      } else {
+        stage.replaceChildren(make('div', 'empty', 'Loading 3D view…'));
+        const retry = setInterval(() => {
+          if (state.detailItem !== item || !$('productModal').open) { clearInterval(retry); return; }
+          if (window.AsaegViewer3D) {
+            clearInterval(retry);
+            mountDetailStage(item, '3d');
+          }
+        }, 120);
+        setTimeout(() => clearInterval(retry), 6000);
+      }
+      return;
+    }
+
+    if (mode === 'spin' && m && m.spinFrames.length > 1) {
+      stage.classList.add('is-interactive');
+      note.textContent = 'Drag left or right to rotate · Tap Full photo to zoom';
+      if (window.AsaegSpinViewer) {
+        activeMediaHandle = window.AsaegSpinViewer.mountSpinViewer(stage, {
+          frames: m.spinFrames,
+          spinMode: m.spinMode,
+          title: item.title,
+          autoPlay: false,
+          onInspect: (frame) => openFullPhoto({
+            title: item.title,
+            condition: frame.label || item.condition,
+            image: frame.url
+          })
+        });
+      }
+      return;
+    }
+
+    // Standard Photo / Angles mode (100% uncropped & unaltered)
+    const showPhoto = (photoObj) => {
+      stage.replaceChildren();
+      if (photoObj && photoObj.url) {
+        const zoomBtn = make('button', 'pm-photo-btn');
+        zoomBtn.type = 'button';
+        zoomBtn.setAttribute('aria-label', 'View full-resolution photo of ' + item.title);
+        const img = make('img');
+        img.src = photoObj.url;
+        img.alt = item.title + (photoObj.label ? ' – ' + photoObj.label : (item.condition ? ' – ' + item.condition : ''));
+        img.referrerPolicy = 'no-referrer';
+        img.decoding = 'async';
+        zoomBtn.appendChild(img);
+        zoomBtn.addEventListener('click', () => openFullPhoto({
+          title: item.title,
+          condition: photoObj.label || item.condition,
+          image: photoObj.url
+        }));
+        stage.appendChild(zoomBtn);
+        note.textContent = (photoObj.label ? photoObj.label + ' · ' : 'Original photo · ') + 'Tap to zoom full size';
+      } else {
+        stage.appendChild(makeFallbackMedia(item.title));
+        note.textContent = 'Image coming soon';
+      }
+    };
+
+    showPhoto(allAngles[0] || null);
+
+    if (allAngles.length > 1) {
+      anglesBox.hidden = false;
+      allAngles.forEach((p, idx) => {
+        const tb = make('button', 'pm-angle-thumb');
+        tb.type = 'button';
+        tb.setAttribute('aria-pressed', String(idx === 0));
+        tb.setAttribute('aria-label', p.label || ('View photo ' + (idx + 1)));
+        const ti = make('img');
+        ti.src = p.url;
+        ti.alt = '';
+        ti.referrerPolicy = 'no-referrer';
+        ti.loading = 'lazy';
+        tb.appendChild(ti);
+        tb.addEventListener('click', () => {
+          anglesBox.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', 'false'));
+          tb.setAttribute('aria-pressed', 'true');
+          showPhoto(p);
+        });
+        anglesBox.appendChild(tb);
+      });
+    }
+  }
+
   function openProductDetail(item) {
     state.detailItem = item;
     const stock = stockInfo(item.quantity);
+    const m = item.media;
 
-    const media = $('pmMedia');
-    media.replaceChildren();
-    if (item.image) {
-      const zoomBtn = make('button', 'pm-photo-btn');
-      zoomBtn.type = 'button';
-      zoomBtn.setAttribute('aria-label', 'View full-resolution photo of ' + item.title);
-      zoomBtn.appendChild(makeProductImage(item, true));
-      zoomBtn.addEventListener('click', () => openFullPhoto(item));
-      media.append(zoomBtn, make('p', 'pm-photo-note', 'Original unedited photo · Tap to inspect full size'));
-    } else {
-      media.appendChild(makeFallbackMedia(item.title));
-    }
+    const tabs = $('pmTabs');
+    tabs.replaceChildren();
+    const modes = [];
+    if (m && m.modelUrl) modes.push(['3d', '3D View']);
+    if (m && m.spinFrames.length > 1) modes.push(['spin', '360° Spin']);
+    const angleCount = (m && m.anglePhotos.length) ? m.anglePhotos.length + (item.image ? 1 : 0) : 0;
+    modes.push(['photo', angleCount > 1 ? 'Photos (' + angleCount + ')' : 'Photo']);
+    if (!(m && m.modelUrl)) modes.push(['3d', '3D View']);
+
+    modes.forEach(([key, label]) => {
+      const b = make('button', 'pm-tab', label);
+      b.type = 'button';
+      b.role = 'tab';
+      b.dataset.mode = key;
+      b.setAttribute('aria-selected', 'false');
+      b.addEventListener('click', () => mountDetailStage(item, key));
+      tabs.appendChild(b);
+    });
+
+    const initialMode = (m && m.modelUrl) ? '3d' : ((m && m.spinFrames.length > 1) ? 'spin' : 'photo');
+    mountDetailStage(item, initialMode);
 
     $('pmMeta').textContent = [item.condition, platformLabel(item.platform), 'SKU ' + item.id].filter(Boolean).join(' · ');
     $('pmTitle').textContent = item.title;
@@ -368,7 +544,7 @@
     img.referrerPolicy = 'no-referrer';
     img.decoding = 'async';
 
-    const caption = make('p', 'photo-box-caption', [item.title, item.condition, 'Original unedited photo'].filter(Boolean).join(' · '));
+    const caption = make('p', 'photo-box-caption', [item.title, item.condition].filter(Boolean).join(' · '));
     d.replaceChildren(closeBtn, img, caption);
     d.showModal();
   }
@@ -376,7 +552,8 @@
   function setupProductModal() {
     const dlg = $('productModal');
     if (!dlg) return;
-    const clearItemParam = () => {
+    const onClose = () => {
+      disposeActiveMedia();
       const url = new URL(location.href);
       if (url.searchParams.has('item')) {
         url.searchParams.delete('item');
@@ -385,7 +562,7 @@
     };
     $('pmClose').addEventListener('click', () => dlg.close());
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
-    dlg.addEventListener('close', clearItemParam);
+    dlg.addEventListener('close', onClose);
   }
 
   /* Filters, Search, Sorting & Paging */
@@ -574,7 +751,7 @@
     const note = $('nextNote');
     note.replaceChildren();
     if (!choice) {
-      note.textContent = 'Direct online payment links are being finalized for this item. Use the partner store links on the item details or reach out via Help.';
+      note.textContent = 'Online checkout is temporarily unavailable for this item. Check our partner store links or contact Help.';
       return;
     }
     const text = choice.value === 'stripe'
@@ -605,14 +782,14 @@
         title: 'Card via Stripe',
         desc: 'Visa, Mastercard, American Express, Apple Pay & Google Pay.',
         ok: Boolean(item.stripeLink),
-        off: 'Stripe link not configured for this item yet'
+        off: 'Card checkout unavailable for this item'
       },
       {
         value: 'paypal',
         title: 'PayPal',
         desc: 'PayPal balance, linked bank, or debit/credit card as guest.',
         ok: Boolean(state.store.paypalBusiness),
-        off: 'PayPal checkout is not configured yet'
+        off: 'PayPal unavailable for this item'
       }
     ];
     const first = options.find((o) => o.ok);
@@ -658,7 +835,7 @@
     $('accountTitle').textContent = create ? 'Create your account' : 'Sign in to your account';
     $('authLead').textContent = create
       ? 'Use your email and a password of at least 8 characters.'
-      : 'Optional—sign in to manage your details or access store tools.';
+      : 'Optional—sign in to view and manage your account details.';
     $('authSubmit').textContent = create ? 'Create account' : 'Sign in';
     $('authPassword').autocomplete = create ? 'new-password' : 'current-password';
     $('authToggle').textContent = create ? 'Already have an account? Sign in' : 'New here? Create an account';
@@ -1022,7 +1199,7 @@
     try {
       const loaded = await loadStore();
       if (!loaded) {
-        showMessage('Store configuration is pending. Please check back soon.');
+        showMessage('Inventory is updating. Please check back shortly.');
         renderFaq();
         return;
       }
@@ -1045,7 +1222,7 @@
 
       if (window.AsaegSupport) window.AsaegSupport.init(state.store.support, getClient);
     } catch {
-      showMessage('Live inventory could not be loaded right now. Please refresh the page.');
+      showMessage('Inventory could not be loaded right now. Please refresh the page.');
       renderFaq();
     }
   }

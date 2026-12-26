@@ -107,6 +107,23 @@
       if (session && await isAdmin(session.user)) {
         show('admin');
         await Promise.all([loadSettings(), loadMessages(), loadRows(), loadVisitors()]);
+        if (window.AsaegStudioBuilder && !window.__studioReady) {
+          window.__studioReady = true;
+          window.AsaegStudioBuilder.init({
+            getClient: function () { return sb; },
+            getBucket: function () { return BUCKET; },
+            getProducts: function () { return allProducts; },
+            getMediaMap: function () { return currentSettings.productMedia || {}; },
+            saveMediaMap: async function (nextMap) {
+              var nextSettings = Object.assign({}, currentSettings, { productMedia: nextMap });
+              var r = await persistSettings(nextSettings);
+              if (!r.error) renderItemsTable();
+              return r;
+            }
+          });
+        } else if (window.AsaegStudioBuilder) {
+          window.AsaegStudioBuilder.refresh();
+        }
         scrollToHash();
       } else {
         if (session) await sb.auth.signOut();
@@ -495,6 +512,9 @@
     if (res.error) { setMsg('formMsg', 'Could not load items: ' + res.error.message, 'err'); return; }
     allProducts = res.data || [];
     renderItemsTable();
+    if (window.AsaegStudioBuilder && window.__studioReady) {
+      window.AsaegStudioBuilder.refresh();
+    }
   }
 
   function partnerSummary(row) {
@@ -525,7 +545,7 @@
     if (!list.length) {
       var tr = document.createElement('tr');
       var td = document.createElement('td');
-      td.colSpan = 8;
+      td.colSpan = 9;
       td.className = 'hint';
       td.style.padding = '24px';
       td.style.textAlign = 'center';
@@ -558,17 +578,26 @@
         fb.textContent = (row.title || 'A').charAt(0).toUpperCase();
         pic.appendChild(fb);
       }
+      var mediaInfo = (currentSettings.productMedia && currentSettings.productMedia[row.sku]) || null;
+      var mediaLabel = window.AsaegStudioBuilder ? window.AsaegStudioBuilder.summarizeMedia(mediaInfo) : '1 photo';
+
       tr.appendChild(pic);
       tr.appendChild(cell(row.sku, 'mono'));
       tr.appendChild(cell(row.title));
       tr.appendChild(cell('$' + Number(row.price).toFixed(2), 'num'));
       tr.appendChild(cell(row.quantity, 'num'));
+      tr.appendChild(cell(mediaLabel, mediaInfo ? 'tone-good' : ''));
       tr.appendChild(cell(partnerSummary(row)));
       tr.appendChild(cell(row.published ? 'Live' : 'Hidden', row.published ? 'tone-good' : ''));
 
       var actions = document.createElement('td');
       var wrap = document.createElement('div');
       wrap.className = 'row-actions';
+      var studioBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'ghost small', textContent: '3D' });
+      studioBtn.title = 'Open 3D & Angles Studio for ' + row.sku;
+      studioBtn.addEventListener('click', function () {
+        if (window.AsaegStudioBuilder) window.AsaegStudioBuilder.openSku(row.sku);
+      });
       var edit = Object.assign(document.createElement('button'), { type: 'button', className: 'ghost small', textContent: 'Edit' });
       edit.addEventListener('click', function () { fillItemForm(row); });
       var del = Object.assign(document.createElement('button'), { type: 'button', className: 'danger small', textContent: 'Delete' });
@@ -577,7 +606,7 @@
         if (res.error) setMsg('formMsg', 'Delete failed: ' + res.error.message, 'err');
         else loadRows();
       });
-      wrap.append(edit, del);
+      wrap.append(studioBtn, edit, del);
       actions.appendChild(wrap);
       tr.appendChild(actions);
       tbody.appendChild(tr);

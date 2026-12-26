@@ -45,6 +45,18 @@ function sendIndexHtml(req, res) {
   });
 }
 
+// Serve local Three.js ES modules (zero external CDN flakiness)
+app.use('/vendor/three', express.static(path.join(ROOT, 'node_modules', 'three', 'build'), {
+  dotfiles: 'ignore',
+  fallthrough: false,
+  maxAge: '7d'
+}));
+app.use('/vendor/three-addons', express.static(path.join(ROOT, 'node_modules', 'three', 'examples', 'jsm'), {
+  dotfiles: 'ignore',
+  fallthrough: false,
+  maxAge: '7d'
+}));
+
 // Serve only public assets directory (avoid exposing server.js, package.json, or supabase/)
 app.use('/assets/images', express.static(path.join(ROOT, 'assets', 'images'), {
   dotfiles: 'ignore',
