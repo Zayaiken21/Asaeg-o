@@ -47,6 +47,57 @@
     }
   }
 
+  function normalizeImageUrl(raw) {
+    const url = safeUrl(raw);
+    if (!url) return '';
+    // Convert Google Drive share links into direct view URLs
+    const gMatch = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+    if (gMatch) return 'https://drive.google.com/uc?export=view&id=' + gMatch[1];
+    const gOpen = url.match(/drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/);
+    if (gOpen) return 'https://drive.google.com/uc?export=view&id=' + gOpen[1];
+    // Convert Dropbox preview links into raw image links
+    if (/dropbox\.com\/s\//.test(url) && !/[?&]raw=1/.test(url)) {
+      return url.replace(/[?&]dl=[01]/, '') + (url.includes('?') ? '&raw=1' : '?raw=1');
+    }
+    return url;
+  }
+
+  function attachImageRecovery(img, rawUrl, onFinalFail) {
+    const cleanUrl = normalizeImageUrl(rawUrl);
+    if (!cleanUrl) {
+      if (onFinalFail) onFinalFail();
+      return;
+    }
+    let stage = 0;
+    img.classList.add('is-loading');
+    img.referrerPolicy = 'no-referrer';
+    img.decoding = 'async';
+    img.addEventListener('load', () => {
+      img.classList.remove('is-loading');
+    }, { once: false });
+    img.addEventListener('error', () => {
+      if (stage === 0) {
+        // Retry once with default referrer policy (some CDNs reject empty Referer)
+        stage = 1;
+        img.referrerPolicy = 'strict-origin-when-cross-origin';
+        img.src = cleanUrl;
+        return;
+      }
+      if (stage === 1) {
+        // Retry original un-normalized URL once in case transform differed
+        const orig = safeUrl(rawUrl);
+        if (orig && orig !== cleanUrl) {
+          stage = 2;
+          img.src = orig;
+          return;
+        }
+      }
+      img.classList.remove('is-loading');
+      if (onFinalFail) onFinalFail();
+    });
+    img.src = cleanUrl;
+  }
+
   const money = (n) => new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: state.store.currency || 'USD'
@@ -144,52 +195,105 @@
   }
 
   function mapRow(row) {
+    const offers = buildOffersForItem(row);
+    const title = row.title || '';
+    const condition = row.condition || '';
+    const platform = row.platform || 'Other';
+    const description = row.description || '';
+    const id = row.sku;
     return {
-      id: row.sku,
-      title: row.title,
+      id,
+      title,
       price: Number(row.price),
       quantity: Number(row.quantity) || 0,
-      condition: row.condition || '',
-      platform: row.platform || 'Other',
-      description: row.description || '',
-      image: safeUrl(row.image_url),
+      condition,
+      platform,
+      description,
+      image: normalizeImageUrl(row.image_url),
+      rawImage: safeUrl(row.image_url),
       sourceUrl: safeUrl(row.source_url),
       affiliateUrl: safeUrl(row.affiliate_url),
       stripeLink: safeUrl(row.stripe_link),
-      offers: buildOffersForItem(row),
-      media: readMediaForSku(row.sku)
+      offers,
+      media: readMediaForSku(id),
+      _search: [title, description, id, condition, platform].join(' ').toLowerCase()
     };
+  }
+
+  const CACHE_KEY = 'asaeg_catalog_v1';
+  const CACHE_TTL_MS = 5 * 60 * 1000;
+
+  function readCachedStore() {
+    try {
+      const raw = localStorage.getItem(CACHE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.rows) || !parsed.ts) return null;
+      return {
+        store: parsed.store || {},
+        rows: parsed.rows,
+        fresh: (Date.now() - parsed.ts) < CACHE_TTL_MS
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  function writeCachedStore(store, rows) {
+    try {
+      // Cache compact snapshot (skip huge arrays >1200 to stay well under localStorage quota)
+      if (!Array.isArray(rows) || rows.length > 1200) return;
+      localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), store, rows }));
+    } catch {
+      /* ignore quota / private-browsing storage errors */
+    }
+  }
+
+  async function fetchAllPublishedProducts(c) {
+    const CHUNK = 500;
+    const COLS = 'sku,title,price,quantity,condition,platform,description,image_url,source_url,stripe_link,affiliate_url,created_at';
+    const all = [];
+    for (let from = 0; from < 5000; from += CHUNK) {
+      const res = await c.from('products')
+        .select(COLS)
+        .eq('published', true)
+        .order('created_at', { ascending: false })
+        .range(from, from + CHUNK - 1);
+      if (res.error) throw res.error;
+      const batch = res.data || [];
+      all.push(...batch);
+      if (batch.length < CHUNK) break;
+    }
+    return all;
   }
 
   async function loadStore() {
     const c = await getClient();
     if (!c) return null;
-    const [settings, products] = await Promise.all([
+    const [settings, rows] = await Promise.all([
       c.from('store_settings').select('settings').eq('id', 1).maybeSingle(),
-      c.from('products').select('*').eq('published', true).order('created_at', { ascending: false })
+      fetchAllPublishedProducts(c)
     ]);
     if (settings.error) throw settings.error;
-    if (products.error) throw products.error;
     state.store = (settings.data && settings.data.settings) || {};
+    writeCachedStore(state.store, rows);
     return {
       store: state.store,
-      products: products.data.map(mapRow)
+      products: rows.map(mapRow)
     };
   }
 
   function makeProductImage(item, eager, className) {
-    if (!item.image) return makeFallbackMedia(item.title);
+    const raw = item.rawImage || item.image;
+    if (!raw) return makeFallbackMedia(item.title);
     const img = make('img', className || '');
-    img.src = item.image;
     img.alt = item.title + (item.condition ? ' – ' + item.condition : '');
-    img.referrerPolicy = 'no-referrer';
     img.loading = eager ? 'eager' : 'lazy';
     if (eager) img.fetchPriority = 'high';
-    img.decoding = 'async';
-    img.addEventListener('error', () => {
+    attachImageRecovery(img, raw, () => {
       const parent = img.parentNode;
       if (parent) parent.replaceChild(makeFallbackMedia(item.title), img);
-    }, { once: true });
+    });
     return img;
   }
 
@@ -368,10 +472,11 @@
         zoomBtn.type = 'button';
         zoomBtn.setAttribute('aria-label', 'View full-resolution photo of ' + item.title);
         const img = make('img');
-        img.src = photoObj.url;
         img.alt = item.title + (photoObj.label ? ' – ' + photoObj.label : (item.condition ? ' – ' + item.condition : ''));
-        img.referrerPolicy = 'no-referrer';
-        img.decoding = 'async';
+        attachImageRecovery(img, photoObj.url, () => {
+          stage.replaceChildren(makeFallbackMedia(item.title));
+          note.textContent = 'Photo unavailable right now';
+        });
         zoomBtn.appendChild(img);
         zoomBtn.addEventListener('click', () => openFullPhoto({
           title: item.title,
@@ -382,7 +487,7 @@
         note.textContent = (photoObj.label ? photoObj.label + ' · ' : 'Original photo · ') + 'Tap to zoom full size';
       } else {
         stage.appendChild(makeFallbackMedia(item.title));
-        note.textContent = 'Image coming soon';
+        note.textContent = 'Photo unavailable right now';
       }
     };
 
@@ -396,10 +501,11 @@
         tb.setAttribute('aria-pressed', String(idx === 0));
         tb.setAttribute('aria-label', p.label || ('View photo ' + (idx + 1)));
         const ti = make('img');
-        ti.src = p.url;
         ti.alt = '';
-        ti.referrerPolicy = 'no-referrer';
         ti.loading = 'lazy';
+        attachImageRecovery(ti, p.url, () => {
+          tb.hidden = true;
+        });
         tb.appendChild(ti);
         tb.addEventListener('click', () => {
           anglesBox.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', 'false'));
@@ -525,8 +631,7 @@
   }
 
   function copyItemLink(item, btn) {
-    const shareUrl = new URL(location.origin + location.pathname);
-    shareUrl.searchParams.set('item', item.id);
+    const shareUrl = new URL(location.origin + '/item/' + encodeURIComponent(item.id));
     const text = shareUrl.toString();
     const done = () => {
       btn.textContent = 'Link copied';
@@ -562,10 +667,12 @@
     closeBtn.addEventListener('click', () => d.close());
 
     const img = make('img');
-    img.src = item.image;
     img.alt = item.title + (item.condition ? ' – ' + item.condition : '') + ' (original unedited photo)';
-    img.referrerPolicy = 'no-referrer';
-    img.decoding = 'async';
+    attachImageRecovery(img, item.image, () => {
+      const box = make('div', 'media-fallback');
+      box.append(document.createTextNode((item.title || 'A').charAt(0).toUpperCase()), make('span', '', 'Photo unavailable'));
+      if (img.parentNode) img.parentNode.replaceChild(box, img);
+    });
 
     const caption = make('p', 'photo-box-caption', [item.title, item.condition].filter(Boolean).join(' · '));
     d.replaceChildren(closeBtn, img, caption);
@@ -618,7 +725,7 @@
     let items = state.products.filter((p) =>
       (state.condition === 'all' || p.condition === state.condition) &&
       (state.platform === 'all' || p.platform === state.platform) &&
-      (!q || [p.title, p.description, p.id, p.condition, p.platform].join(' ').toLowerCase().includes(q))
+      (!q || (p._search || '').includes(q))
     );
 
     const sort = $('sort').value;
@@ -639,10 +746,12 @@
 
   function appendBatch() {
     const grid = $('grid');
+    const frag = document.createDocumentFragment();
     const end = Math.min(shown + PAGE_SIZE, current.length);
     for (let i = shown; i < end; i++) {
-      grid.appendChild(buildCard(current[i], i < 3));
+      frag.appendChild(buildCard(current[i], i < 3));
     }
+    grid.appendChild(frag);
     shown = end;
     updateCount();
   }
@@ -669,7 +778,16 @@
   }
 
   function setupLoadMore() {
-    $('more').addEventListener('click', appendBatch);
+    const btn = $('more');
+    btn.addEventListener('click', appendBatch);
+    if ('IntersectionObserver' in window) {
+      const obs = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting) && shown < current.length) {
+          appendBatch();
+        }
+      }, { rootMargin: '600px 0px' });
+      obs.observe(btn);
+    }
   }
 
   /* Featured Rail & Hero Showcase */
@@ -1401,7 +1519,7 @@
           '@type': 'ItemList',
           name: name + ' live catalog',
           numberOfItems: state.products.length,
-          itemListElement: state.products.map((p, i) => {
+          itemListElement: state.products.slice(0, 50).map((p, i) => {
             const pricedOffers = p.offers.filter((o) => o.price !== null);
             const prices = [p.price, ...pricedOffers.map((o) => o.price)];
             const lowPrice = Math.min(...prices);
@@ -1411,7 +1529,7 @@
               ? 'https://schema.org/NewCondition'
               : (p.condition === 'Refurbished' ? 'https://schema.org/RefurbishedCondition' : 'https://schema.org/UsedCondition');
             const availabilityUrl = p.quantity > 0 ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut';
-            const itemUrl = siteUrl + '?item=' + encodeURIComponent(p.id);
+            const itemUrl = location.origin + '/item/' + encodeURIComponent(p.id);
 
             const directOffer = {
               '@type': 'Offer',
@@ -1482,6 +1600,23 @@
     $('count').textContent = '';
   }
 
+  function applyLoadedState(loaded, isWarm) {
+    state.store = loaded.store;
+    state.products = loaded.products;
+
+    if (!isWarm) applyInitialUrlParams();
+    renderStoreText();
+    applyMarketplaceLinks();
+    buildFilters();
+    renderFaq();
+    renderRail();
+    renderStage();
+    if (!isWarm) setupStageParallax();
+    injectJsonLd();
+    render();
+    if (!isWarm) openDeepLinkedItem();
+  }
+
   async function init() {
     setupProductModal();
     setupCheckout();
@@ -1490,28 +1625,24 @@
     setupRailArrows();
     setupLoadMore();
 
+    // Instant paint from recent local cache (eliminates blank loading wait on repeat visits)
+    const cached = readCachedStore();
+    if (cached && cached.rows.length) {
+      state.store = cached.store;
+      applyLoadedState({ store: cached.store, products: cached.rows.map(mapRow) }, false);
+    }
+
     try {
       const loaded = await loadStore();
       if (!loaded) {
-        showMessage('Inventory is updating. Please check back shortly.');
-        renderFaq();
+        if (!cached) {
+          showMessage('Inventory is updating. Please check back shortly.');
+          renderFaq();
+        }
         return;
       }
 
-      state.store = loaded.store;
-      state.products = loaded.products;
-
-      applyInitialUrlParams();
-      renderStoreText();
-      applyMarketplaceLinks();
-      buildFilters();
-      renderFaq();
-      renderRail();
-      renderStage();
-      setupStageParallax();
-      injectJsonLd();
-      render();
-      openDeepLinkedItem();
+      applyLoadedState(loaded, Boolean(cached && cached.rows.length));
       watchSession();
 
       if (window.AsaegSupport) window.AsaegSupport.init(state.store.support, getClient);
@@ -1521,8 +1652,10 @@
         if ($('checkout').open && state.selected) openCheckout(state.selected);
       });
     } catch {
-      showMessage('Inventory could not be loaded right now. Please refresh the page.');
-      renderFaq();
+      if (!cached) {
+        showMessage('Inventory could not be loaded right now. Please refresh the page.');
+        renderFaq();
+      }
     }
   }
 
@@ -1537,7 +1670,11 @@
   }
 
   function openDeepLinkedItem() {
-    const sku = new URLSearchParams(location.search).get('item');
+    let sku = new URLSearchParams(location.search).get('item');
+    if (!sku) {
+      const m = location.pathname.match(/^\/item\/([^/?#]+)/i);
+      if (m) sku = decodeURIComponent(m[1]);
+    }
     if (!sku) return;
     const match = state.products.find((p) => p.id.toLowerCase() === sku.toLowerCase());
     if (match) openProductDetail(match);

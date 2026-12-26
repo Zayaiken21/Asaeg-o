@@ -50,9 +50,17 @@
 
     const viewport = make('div', 'spin-viewport');
     const img = make('img', 'spin-img');
+    let imgRetried = false;
+    img.addEventListener('error', () => {
+      if (!imgRetried) {
+        imgRetried = true;
+        img.referrerPolicy = 'strict-origin-when-cross-origin';
+        img.src = frames[index].url;
+      }
+    });
+    img.referrerPolicy = 'no-referrer';
     img.src = frames[0].url;
     img.alt = (opts.title || 'Product') + (frames[0].label ? ' – ' + frames[0].label : '');
-    img.referrerPolicy = 'no-referrer';
     img.draggable = false;
     img.decoding = 'async';
     viewport.appendChild(img);
@@ -119,7 +127,11 @@
       const clean = normalizeIndex(nextIdx);
       index = clean;
       const f = frames[clean];
-      if (img.src !== f.url) img.src = f.url;
+      if (img.src !== f.url) {
+        imgRetried = false;
+        img.referrerPolicy = 'no-referrer';
+        img.src = f.url;
+      }
       img.alt = (opts.title || 'Product') + (f.label ? ' – ' + f.label : '');
       scrubber.value = String(clean);
       if (frames.length > 1) {

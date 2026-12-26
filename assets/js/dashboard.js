@@ -880,13 +880,59 @@
     setMsg('formMsg', '', '');
   }
 
+  async function optimizeImageFile(file) {
+    // Keep original aspect ratio and exact natural colors (zero crop, zero filters)
+    if (!file || !/^image\//i.test(file.type || '')) return file;
+    if (file.type === 'image/svg+xml' || file.type === 'image/gif') return file;
+    if (file.size < 180 * 1024 && /image\/(jpeg|webp)/i.test(file.type)) return file;
+    return new Promise(function (resolve) {
+      var img = new Image();
+      var objUrl = URL.createObjectURL(file);
+      img.onload = function () {
+        URL.revokeObjectURL(objUrl);
+        var maxEdge = 1600;
+        var w = img.naturalWidth || img.width;
+        var h = img.naturalHeight || img.height;
+        if (!w || !h) { resolve(file); return; }
+        var scale = Math.min(1, maxEdge / Math.max(w, h));
+        var outW = Math.max(1, Math.round(w * scale));
+        var outH = Math.max(1, Math.round(h * scale));
+        var canvas = document.createElement('canvas');
+        canvas.width = outW;
+        canvas.height = outH;
+        var ctx = canvas.getContext('2d');
+        if (!ctx) { resolve(file); return; }
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, outW, outH);
+        ctx.drawImage(img, 0, 0, outW, outH);
+        canvas.toBlob(function (blob) {
+          if (!blob || (blob.size >= file.size && /image\/(jpeg|webp)/i.test(file.type))) {
+            resolve(file);
+            return;
+          }
+          resolve(new File([blob], (file.name.replace(/\.[^.]+$/, '') || 'photo') + '.jpg', { type: 'image/jpeg' }));
+        }, 'image/jpeg', 0.85);
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(objUrl);
+        resolve(file);
+      };
+      img.src = objUrl;
+    });
+  }
+
   async function uploadPhoto() {
-    var file = $('imageFile').files[0];
-    if (!file) return $('image_url').value.trim() || null;
+    var rawFile = $('imageFile').files[0];
+    if (!rawFile) return $('image_url').value.trim() || null;
+    var file = await optimizeImageFile(rawFile);
     var safeName = $('sku').value.trim().replace(/[^a-z0-9-_]/gi, '-') || 'item';
-    var ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+    var ext = file.type === 'image/jpeg' ? 'jpg' : ((file.name.split('.').pop() || 'jpg').toLowerCase());
     var path = safeName + '-' + Date.now() + '.' + ext;
-    var res = await sb.storage.from(BUCKET).upload(path, file, { cacheControl: '3600', upsert: false });
+    var res = await sb.storage.from(BUCKET).upload(path, file, {
+      cacheControl: '31536000',
+      contentType: file.type || 'image/jpeg',
+      upsert: false
+    });
     if (res.error) throw res.error;
     return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
   }
@@ -982,16 +1028,24 @@
       if (row.image_url) {
         var img = document.createElement('img');
         img.className = 'thumb';
-        img.src = row.image_url;
         img.alt = '';
         img.referrerPolicy = 'no-referrer';
         img.loading = 'lazy';
+        img.decoding = 'async';
+        var retried = false;
         img.onerror = function () {
+          if (!retried) {
+            retried = true;
+            img.referrerPolicy = 'strict-origin-when-cross-origin';
+            img.src = row.image_url;
+            return;
+          }
           var fb = document.createElement('div');
           fb.className = 'thumb-fallback';
           fb.textContent = (row.title || 'A').charAt(0).toUpperCase();
           if (img.parentNode) img.parentNode.replaceChild(fb, img);
         };
+        img.src = row.image_url;
         pic.appendChild(img);
       } else {
         var fb = document.createElement('div');
