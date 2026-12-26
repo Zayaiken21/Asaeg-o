@@ -219,9 +219,10 @@
     var top = el('div', 'ai-msg-top');
     top.append(el('time', '', formatNY(row.created_at)), el('span', 'ai-state', row.handled ? 'Handled' : 'Open'));
 
-    var text = el('p', 'ai-text', row.message || '');
+    var isPing = String(row.message || '').indexOf('[NEWSLETTER_SIGNUP]') === 0;
+    var text = el('p', 'ai-text', isPing ? 'Newsletter signup — send 15% partner promo code.' : (row.message || ''));
     var actions = el('div', 'ai-actions');
-    actions.appendChild(el('span', 'ai-expiry', timeLeft(row, now)));
+    actions.appendChild(el('span', 'ai-expiry', isPing ? 'Promo code ping' : timeLeft(row, now)));
 
     if ((row.message || '').length > LONG_MESSAGE) {
       text.classList.add('is-clamped');

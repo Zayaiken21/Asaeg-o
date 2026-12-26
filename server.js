@@ -69,6 +69,30 @@ app.use('/assets', express.static(path.join(ROOT, 'assets'), {
   maxAge: '1h'
 }));
 
+// PWA icons & manifest served at root for iOS/Android compliance
+app.get('/manifest.webmanifest', (_req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.type('application/manifest+json').sendFile(path.join(ROOT, 'manifest.webmanifest'));
+});
+app.get('/sw.js', (_req, res) => {
+  res.setHeader('Service-Worker-Allowed', '/');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.type('application/javascript').sendFile(path.join(ROOT, 'sw.js'));
+});
+const ROOT_ICONS = new Map([
+  ['/apple-touch-icon.png', ['assets/icons/apple-touch-icon.png', 'image/png']],
+  ['/pwa-192x192.png', ['assets/icons/pwa-192x192.png', 'image/png']],
+  ['/pwa-512x512.png', ['assets/icons/pwa-512x512.png', 'image/png']],
+  ['/pwa-maskable-512x512.png', ['assets/icons/pwa-maskable-512x512.png', 'image/png']],
+  ['/icon.svg', ['assets/icons/icon.svg', 'image/svg+xml']]
+]);
+for (const [route, [rel, mime]] of ROOT_ICONS) {
+  app.get(route, (_req, res) => {
+    res.setHeader('Cache-Control', 'public, max-age=604800');
+    res.type(mime).sendFile(path.join(ROOT, rel));
+  });
+}
+
 // Explicit public files
 const PUBLIC_FILES = new Map([
   ['/dashboard', 'dashboard.html'],

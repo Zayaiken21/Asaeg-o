@@ -191,7 +191,34 @@
     $('sl_disclosure').value = links.disclosure || '';
 
     fillSupport(s.support || {});
+    fillPromos(s.promos || {});
     renderItemsTable();
+  }
+
+  function fillPromos(p) {
+    if (!$('pr_homeEnabled')) return;
+    $('pr_homeEnabled').value = String(toBool(p.homeScreenEnabled, true));
+    $('pr_homePct').value = Number(p.homeScreenPercent) > 0 ? Number(p.homeScreenPercent) : 5;
+    $('pr_homeCode').value = p.homeScreenCode || 'HOME5';
+    $('pr_partnerEnabled').value = String(toBool(p.partnerEnabled, true));
+    $('pr_partnerPct').value = Number(p.partnerPercent) > 0 ? Number(p.partnerPercent) : 15;
+    $('pr_partnerCode').value = p.partnerCode || '';
+    $('pr_popupEnabled').value = String(toBool(p.popupEnabled, true));
+    $('pr_popupSeconds').value = Number(p.popupSeconds) >= 3 ? Number(p.popupSeconds) : 7;
+  }
+
+  function readPromos() {
+    if (!$('pr_homeEnabled')) return currentSettings.promos || {};
+    return {
+      homeScreenEnabled: $('pr_homeEnabled').value === 'true',
+      homeScreenPercent: Math.min(50, Math.max(1, Number($('pr_homePct').value) || 5)),
+      homeScreenCode: $('pr_homeCode').value.trim() || 'HOME5',
+      partnerEnabled: $('pr_partnerEnabled').value === 'true',
+      partnerPercent: Math.min(50, Math.max(1, Number($('pr_partnerPct').value) || 15)),
+      partnerCode: $('pr_partnerCode').value.trim(),
+      popupEnabled: $('pr_popupEnabled').value === 'true',
+      popupSeconds: Math.min(30, Math.max(3, Number($('pr_popupSeconds').value) || 7))
+    };
   }
 
   function readSettings() {
@@ -205,6 +232,7 @@
       disclosure: $('sl_disclosure').value.trim()
     };
     settings.support = readSupport();
+    settings.promos = readPromos();
     return settings;
   }
 
@@ -252,9 +280,15 @@
     };
   }
 
-  /* ---------- Customer Inbox ---------- */
+  /* ---------- Customer Inbox & Promo Code Pings ---------- */
+  var SIGNUP_MARKER = '[NEWSLETTER_SIGNUP]';
+  var promoRowsList = [];
   var threads = {};
   var activeKey = null;
+
+  function isNewsletterRow(row) {
+    return String(row && row.message || '').indexOf(SIGNUP_MARKER) === 0;
+  }
 
   function threadKey(row) {
     return String(row.email || '').trim().toLowerCase() || String(row.id);
@@ -291,7 +325,11 @@
     if (res.error) { setMsg('msgsMsg', 'Could not load messages: ' + res.error.message, 'err'); return; }
 
     var now = new Date();
-    threads = groupThreads(res.data.filter(function (row) { return isLive(row, now); }));
+    var allRows = res.data || [];
+    promoRowsList = allRows.filter(isNewsletterRow);
+    var supportRows = allRows.filter(function (row) { return !isNewsletterRow(row) && isLive(row, now); });
+
+    threads = groupThreads(supportRows);
     var keys = Object.keys(threads);
     if (!keys.length) activeKey = null;
     else if (!activeKey || !threads[activeKey]) activeKey = keys[0];
@@ -299,6 +337,108 @@
     setMsg('msgsMsg', '', '');
     renderThreads(now);
     renderThread(now);
+    renderPromoQueue();
+  }
+
+  function extractSignupSource(msg) {
+    var m = String(msg || '').match(/Source:\s*([^|]+)/i);
+    return m ? m[1].trim() : 'storefront';
+  }
+
+  function renderPromoQueue() {
+    var pending = promoRowsList.filter(function (r) { return !r.handled; }).length;
+
+    var badge = $('promoNavBadge');
+    if (badge) {
+      badge.hidden = pending === 0;
+      badge.textContent = String(pending);
+    }
+    var topPing = $('promoPingTop');
+    if (topPing) {
+      topPing.hidden = pending === 0;
+      topPing.textContent = pending + (pending === 1 ? ' promo ping' : ' promo pings');
+    }
+    var banner = $('promoPingBanner');
+    var bannerText = $('promoPingBannerText');
+    if (banner && bannerText) {
+      banner.hidden = pending === 0;
+      bannerText.textContent = pending + (pending === 1
+        ? ' new newsletter signup waiting for a 15% partner promo code email.'
+        : ' new newsletter signups waiting for a 15% partner promo code email.');
+    }
+
+    var tbody = $('promoRows');
+    if (!tbody) return;
+    tbody.replaceChildren();
+
+    if (!promoRowsList.length) {
+      var trE = document.createElement('tr');
+      var tdE = document.createElement('td');
+      tdE.colSpan = 5;
+      tdE.className = 'hint';
+      tdE.style.padding = '22px';
+      tdE.style.textAlign = 'center';
+      tdE.textContent = 'No newsletter signups yet. New signups from the popup or footer appear here as promo code pings.';
+      trE.appendChild(tdE);
+      tbody.appendChild(trE);
+      return;
+    }
+
+    var promosCfg = currentSettings.promos || {};
+    var partnerPct = Number(promosCfg.partnerPercent) > 0 ? Number(promosCfg.partnerPercent) : 15;
+    var secretCode = String(promosCfg.partnerCode || '').trim();
+
+    promoRowsList.forEach(function (row) {
+      var tr = document.createElement('tr');
+      tr.appendChild(cell(row.email || '—', 'mono'));
+      tr.appendChild(cell(extractSignupSource(row.message)));
+      tr.appendChild(cell(formatNY(row.created_at)));
+      tr.appendChild(cell(row.handled ? 'Code sent' : 'Ping: send ' + partnerPct + '% code', row.handled ? '' : 'tone-bad'));
+
+      var actions = document.createElement('td');
+      var wrap = document.createElement('div');
+      wrap.className = 'row-actions';
+
+      var copyBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'ghost small', textContent: 'Copy' });
+      copyBtn.addEventListener('click', function () {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(row.email || '').then(function () {
+            copyBtn.textContent = 'Copied';
+            setTimeout(function () { copyBtn.textContent = 'Copy'; }, 1600);
+          }).catch(function () {});
+        }
+      });
+
+      var mailBtn = document.createElement('a');
+      mailBtn.className = 'btn-link ghost small';
+      var subject = 'Your ' + partnerPct + '% off partner store promo code from Asaeg-o';
+      var bodyText = secretCode
+        ? 'Thanks for joining the Asaeg-o newsletter!\n\nHere is your ' + partnerPct + '% off promo code for our partner stores: ' + secretCode + '\n\nThank you for shopping with us!'
+        : 'Thanks for joining the Asaeg-o newsletter!\n\nHere is your ' + partnerPct + '% off promo code for our partner stores: [ENTER CODE]\n\nThank you for shopping with us!';
+      mailBtn.href = 'mailto:' + encodeURIComponent(row.email || '') + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(bodyText);
+      mailBtn.textContent = 'Email ' + partnerPct + '%';
+
+      var markBtn = Object.assign(document.createElement('button'), {
+        type: 'button', className: 'ghost small', textContent: row.handled ? 'Undo' : 'Mark sent'
+      });
+      markBtn.addEventListener('click', async function () {
+        var r = await sb.from('support_messages').update({ handled: !row.handled }).eq('id', row.id);
+        if (r.error) setMsg('promoSettingsMsg', 'Update failed: ' + r.error.message, 'err');
+        else loadMessages();
+      });
+
+      var delBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'danger small', textContent: 'Delete' });
+      armDeleteButton(delBtn, 'Delete', async function () {
+        var r = await sb.from('support_messages').delete().eq('id', row.id);
+        if (r.error) setMsg('promoSettingsMsg', 'Delete failed: ' + r.error.message, 'err');
+        else loadMessages();
+      });
+
+      wrap.append(copyBtn, mailBtn, markBtn, delBtn);
+      actions.appendChild(wrap);
+      tr.appendChild(actions);
+      tbody.appendChild(tr);
+    });
   }
 
   function renderThreads(now) {
@@ -416,6 +556,18 @@
   }
 
   $('msgsRefresh').addEventListener('click', loadMessages);
+  if ($('promosRefresh')) $('promosRefresh').addEventListener('click', loadMessages);
+  if ($('promoSettingsForm')) {
+    $('promoSettingsForm').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      $('promoSettingsSave').disabled = true;
+      var nextSettings = Object.assign({}, currentSettings, { promos: readPromos() });
+      var r = await persistSettings(nextSettings);
+      $('promoSettingsSave').disabled = false;
+      if (!r.error) renderPromoQueue();
+      setMsg('promoSettingsMsg', r.error ? 'Save failed: ' + r.error.message : 'Reward & popup settings saved.', r.error ? 'err' : 'ok');
+    });
+  }
 
   /* ---------- Inventory Items + Multi-Marketplace Offers ---------- */
   function itemPayload(imageUrl) {

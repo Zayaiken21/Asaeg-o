@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "build": "node --check server.js && node --check assets/js/config.js && node --check assets/js/support.js && node --check assets/js/analytics.js && node --check assets/js/admin-bar.js && node --check assets/js/store.js && node --check assets/js/dashboard.js && node --check assets/js/resin.js && node --check assets/js/spin-viewer.js && node --check assets/js/studio-builder.js && node --input-type=module --check < assets/js/viewer3d.js",
+    "build": "node --check server.js && node --check assets/js/config.js && node --check assets/js/support.js && node --check assets/js/analytics.js && node --check assets/js/admin-bar.js && node --check assets/js/promos.js && node --check assets/js/store.js && node --check assets/js/dashboard.js && node --check assets/js/resin.js && node --check assets/js/spin-viewer.js && node --check assets/js/studio-builder.js && node --input-type=module --check < assets/js/viewer3d.js",
     "lint": "npm run build"
   },
   "dependencies": {

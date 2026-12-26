@@ -13,7 +13,15 @@
   <meta name="description" content="Shop inspected new and pre-owned deals with real unedited photos and live stock. Buy direct via Stripe or PayPal, or compare eBay, Amazon &amp; Walmart prices.">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
   <meta name="theme-color" content="#0B1220">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Asaeg-o">
   <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="/icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="canonical" id="canonicalLink" href="/">
 
   <!-- OpenGraph Social Card -->
@@ -53,14 +61,15 @@
   }
   </script>
 
-  <link rel="stylesheet" href="assets/css/site.css?v=20261226f">
+  <link rel="stylesheet" href="assets/css/site.css?v=20261226g">
   <script src="assets/js/config.js?v=20261226a" defer></script>
   <script src="assets/js/support.js?v=20261226a" defer></script>
   <script src="assets/js/analytics.js?v=20261226a" defer></script>
-  <script src="assets/js/admin-bar.js?v=20261226a" defer></script>
+  <script src="assets/js/admin-bar.js?v=20261226g" defer></script>
+  <script src="assets/js/promos.js?v=20261226g" defer></script>
   <script src="assets/js/spin-viewer.js?v=20261226f" defer></script>
   <script type="module" src="assets/js/viewer3d.js?v=20261226f"></script>
-  <script src="assets/js/store.js?v=20261226f" defer></script>
+  <script src="assets/js/store.js?v=20261226g" defer></script>
   <script src="assets/js/resin.js?v=20261226b" defer></script>
 
   <!-- Initial structured data (enriched dynamically with live products in store.js) -->
@@ -154,6 +163,7 @@
       </nav>
 
       <div class="header-actions">
+        <button class="install-header-btn" type="button" id="installAppBtn" hidden>Save 5%</button>
         <button class="account-btn" type="button" id="acctBtn">Sign in</button>
       </div>
     </div>
@@ -415,6 +425,21 @@
         </div>
         <div class="faq-list" id="faqList"></div>
       </section>
+
+      <!-- ===================== 8. NEWSLETTER & HOME SCREEN REWARDS ===================== -->
+      <section class="block rewards-band" id="newsletter" aria-labelledby="nlTitle">
+        <div class="rewards-inner">
+          <div class="rewards-copy">
+            <p class="rewards-kicker">Store rewards</p>
+            <h2 id="nlTitle">Get 15% off our partner stores</h2>
+            <p class="rewards-sub">Join our email list for early drop alerts and your 15% partner store promo code. Prefer shopping direct? Bookmark Asaeg-o to your home screen for 5% off direct orders only.</p>
+          </div>
+          <div class="rewards-actions">
+            <div id="newsletterFormSlot"></div>
+            <button class="btn btn-outline-light rewards-install-btn" type="button" id="footerInstallBtn" hidden>Add to Home Screen — 5% off</button>
+          </div>
+        </div>
+      </section>
     </div>
   </main>
 
@@ -492,6 +517,7 @@
           <span class="pm-price" id="pmPrice"></span>
           <span class="pm-stock" id="pmStock"></span>
         </div>
+        <p class="pm-promo-line" id="pmPromoNote" hidden></p>
         <p class="pm-desc" id="pmDesc"></p>
 
         <div class="pm-actions">
@@ -533,10 +559,12 @@
         </div>
         <div class="lines">
           <div><span>Item price</span><span class="mono-num" id="sumPrice"></span></div>
+          <div class="sum-discount" id="sumDiscountRow" hidden><span id="sumDiscountLabel">Home screen reward (-5%)</span><span class="mono-num" id="sumDiscountVal"></span></div>
           <div><span>Quantity</span><span class="mono-num">1</span></div>
           <div><span>Shipping</span><span id="sumShip">Confirmed by provider</span></div>
           <div class="total"><span>Total</span><span class="mono-num" id="sumTotal"></span></div>
         </div>
+        <p class="sum-code-note" id="sumCodeNote" hidden></p>
         <div class="pay-detail">
           <span id="sumStock"></span>
           <span class="mono-num" id="sumItemId"></span>

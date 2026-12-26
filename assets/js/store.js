@@ -440,7 +440,22 @@
 
     $('pmMeta').textContent = [item.condition, platformLabel(item.platform), 'SKU ' + item.id].filter(Boolean).join(' · ');
     $('pmTitle').textContent = item.title;
-    $('pmPrice').textContent = money(item.price);
+
+    const promos = window.AsaegPromos;
+    const directPct = promos ? promos.getDirectDiscountPercent() : 0;
+    const finalPrice = directPct ? promos.discountedPrice(item.price) : item.price;
+
+    $('pmPrice').textContent = money(finalPrice);
+    const promoNote = $('pmPromoNote');
+    if (promoNote) {
+      if (directPct > 0) {
+        promoNote.hidden = false;
+        promoNote.textContent = directPct + '% home screen reward applied (was ' + money(item.price) + ') · Direct store only, partner stores excluded.';
+      } else {
+        promoNote.hidden = true;
+        promoNote.textContent = '';
+      }
+    }
 
     const stockEl = $('pmStock');
     stockEl.textContent = stock.text + (item.quantity > 0 ? ' (' + item.quantity + ' available)' : '');
@@ -450,7 +465,7 @@
 
     const buyBtn = $('pmBuyBtn');
     buyBtn.disabled = stock.out;
-    buyBtn.textContent = stock.out ? 'Sold out' : 'Buy direct — ' + money(item.price);
+    buyBtn.textContent = stock.out ? 'Sold out' : 'Buy direct — ' + money(finalPrice);
     buyBtn.onclick = () => {
       $('productModal').close();
       openCheckout(item);
@@ -734,13 +749,24 @@
   }
 
   /* Guest-First Checkout */
+  function checkoutPricing(item) {
+    const promos = window.AsaegPromos;
+    const pct = promos ? promos.getDirectDiscountPercent() : 0;
+    const base = Number(item.price) || 0;
+    const finalPrice = pct > 0 ? promos.discountedPrice(base) : base;
+    const savings = Math.max(0, Math.round((base - finalPrice) * 100) / 100);
+    const code = promos ? promos.getHomeScreenCode() : 'HOME5';
+    return { base, pct, finalPrice, savings, code };
+  }
+
   function paypalUrl(item) {
+    const pr = checkoutPricing(item);
     const params = new URLSearchParams({
       cmd: '_xclick',
       business: state.store.paypalBusiness,
-      item_name: item.title,
+      item_name: pr.pct > 0 ? (item.title + ' (' + pr.pct + '% Home Screen Reward)') : item.title,
       item_number: item.id,
-      amount: Number(item.price).toFixed(2),
+      amount: pr.finalPrice.toFixed(2),
       currency_code: state.store.currency || 'USD'
     });
     return 'https://www.paypal.com/cgi-bin/webscr?' + params.toString();
@@ -754,9 +780,15 @@
       note.textContent = 'Online checkout is temporarily unavailable for this item. Check our partner store links or contact Help.';
       return;
     }
-    const text = choice.value === 'stripe'
+    const pr = state.selected ? checkoutPricing(state.selected) : null;
+    let text = choice.value === 'stripe'
       ? "You will complete card payment on Stripe's encrypted checkout page."
       : "You will log in or check out as a guest on PayPal's encrypted page.";
+    if (choice.value === 'stripe' && pr && pr.pct > 0) {
+      text += ' Enter promo code ' + pr.code + ' on Stripe if prompted to apply your ' + pr.pct + '% home screen reward.';
+    } else if (choice.value === 'paypal' && pr && pr.pct > 0) {
+      text += ' Your ' + pr.pct + '% home screen reward is already applied to the total.';
+    }
     note.append(make('strong', '', 'Next step: '), text);
   }
 
@@ -764,14 +796,30 @@
     if (window.AsaegAnalytics) window.AsaegAnalytics.track('buy', item.id);
     state.selected = item;
     const stock = stockInfo(item.quantity);
+    const pr = checkoutPricing(item);
 
     const thumb = $('sumThumb');
     thumb.replaceChildren(makeProductImage(item, true));
 
     $('sumName').textContent = item.title;
     $('sumMeta').textContent = [item.condition, platformLabel(item.platform)].filter(Boolean).join(' · ');
-    $('sumPrice').textContent = money(item.price);
-    $('sumTotal').textContent = money(item.price);
+    $('sumPrice').textContent = money(pr.base);
+    $('sumTotal').textContent = money(pr.finalPrice);
+    const discRow = $('sumDiscountRow');
+    const codeNote = $('sumCodeNote');
+    if (discRow) {
+      discRow.hidden = !(pr.pct > 0 && pr.savings > 0);
+      if (!discRow.hidden) {
+        $('sumDiscountLabel').textContent = 'Home screen reward (-' + pr.pct + '%)';
+        $('sumDiscountVal').textContent = '-' + money(pr.savings);
+      }
+    }
+    if (codeNote) {
+      codeNote.hidden = !(pr.pct > 0);
+      if (!codeNote.hidden) {
+        codeNote.textContent = 'Home screen reward code: ' + pr.code + ' · Direct Asaeg-o checkout only (partner stores excluded).';
+      }
+    }
     $('sumStock').textContent = stock.text;
     $('sumItemId').textContent = 'SKU ' + item.id;
     $('sumShip').textContent = state.store.shippingPolicy ? 'See policy in FAQ' : 'Confirmed at checkout';
@@ -1221,6 +1269,11 @@
       watchSession();
 
       if (window.AsaegSupport) window.AsaegSupport.init(state.store.support, getClient);
+      if (window.AsaegPromos) window.AsaegPromos.init(state.store, getClient);
+      document.addEventListener('asaeg:promo-change', () => {
+        if ($('productModal').open && state.detailItem) openProductDetail(state.detailItem);
+        if ($('checkout').open && state.selected) openCheckout(state.selected);
+      });
     } catch {
       showMessage('Inventory could not be loaded right now. Please refresh the page.');
       renderFaq();
