@@ -47,6 +47,7 @@ create table if not exists public.products (
 -- Ensure older tables created before affiliate_url existed receive the column
 alter table public.products
   add column if not exists affiliate_url text;
+create index if not exists products_published_created_idx on public.products (published, created_at desc);
 
 alter table public.products enable row level security;
 
@@ -138,6 +139,7 @@ alter table public.support_messages
 alter table public.support_messages
   add column if not exists expires_at timestamptz not null default (now() + interval '24 hours');
 create index if not exists support_messages_expires_idx on public.support_messages (expires_at);
+create index if not exists support_messages_created_idx on public.support_messages (created_at desc);
 
 drop policy if exists "anyone can send a support message" on public.support_messages;
 create policy "anyone can send a support message"
