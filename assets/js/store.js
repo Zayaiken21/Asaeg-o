@@ -1238,7 +1238,18 @@
     };
     try {
       const c = await getClient();
-      if (c) await c.from('support_messages').insert(row);
+      if (c) {
+        await c.from('support_messages').insert(row);
+        try {
+          await c.rpc('register_order_tracking', {
+            p_order_id: orderId,
+            p_item_title: payloadObj.title,
+            p_sku: payloadObj.sku
+          });
+        } catch {
+          /* ignore if order_tracking SQL upgrade has not been run yet */
+        }
+      }
     } catch {
       /* never block payment redirect on transient log failure */
     }
@@ -1458,6 +1469,7 @@
 
   function renderFaq() {
     const list = $('faqList');
+    if (!list) return;
     list.replaceChildren();
     buildFaqItems().forEach(([question, answer]) => {
       const d = make('details');
@@ -1497,7 +1509,7 @@
     if (phone) {
       const digits = phone.replace(/\D/g, '');
       const telTarget = digits.length === 10 ? '+1' + digits : (digits.length === 11 && digits[0] === '1' ? '+' + digits : phone.replace(/[^\d+]/g, ''));
-      const a = make('a', 'mono-num', formatPhone(phone));
+      const a = make('a', 'foot-phone', formatPhone(phone));
       a.href = 'tel:' + telTarget;
       contact.appendChild(a);
     }
@@ -1528,12 +1540,6 @@
     const sameAs = [safeUrl(links.ebay), safeUrl(links.amazon), safeUrl(links.walmart)].filter(Boolean);
     const phone = s.support && s.support.phone ? String(s.support.phone).trim() : '';
     const priceValidUntil = new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10);
-
-    const faqEntities = buildFaqItems().map(([q, a]) => ({
-      '@type': 'Question',
-      name: q,
-      acceptedAnswer: { '@type': 'Answer', text: a }
-    }));
 
     const data = {
       '@context': 'https://schema.org',
@@ -1589,10 +1595,6 @@
             { '@type': 'HowToStep', position: 2, name: 'Compare direct vs partner stores', text: 'Review our direct price alongside official eBay, Amazon, or Walmart listings whenever available.' },
             { '@type': 'HowToStep', position: 3, name: 'Check out securely as a guest', text: 'Pay on Stripe, PayPal, or your preferred marketplace with buyer protection and no forced sign-up.' }
           ]
-        },
-        {
-          '@type': 'FAQPage',
-          mainEntity: faqEntities
         },
         {
           '@type': 'ItemList',
@@ -1727,7 +1729,15 @@
       applyLoadedState(loaded, Boolean(cached && cached.rows.length));
       watchSession();
 
-      if (window.AsaegSupport) window.AsaegSupport.init(state.store.support, getClient);
+      if (window.AsaegSupport) {
+        window.AsaegSupport.init(state.store.support, getClient, () => ({
+          products: state.products,
+          openProduct: (sku) => {
+            const found = state.products.find((p) => p.id === sku);
+            if (found) openProductDetail(found);
+          }
+        }));
+      }
       if (window.AsaegPromos) window.AsaegPromos.init(state.store, getClient);
       document.addEventListener('asaeg:promo-change', () => {
         if ($('productModal').open && state.detailItem) openProductDetail(state.detailItem);

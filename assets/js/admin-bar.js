@@ -222,6 +222,7 @@
     var rawMsg = String(row.message || '');
     var isOrder = rawMsg.indexOf('[ORDER] ') === 0;
     var isPing = rawMsg.indexOf('[NEWSLETTER_SIGNUP]') === 0;
+    var isAgent = rawMsg.indexOf('[LIVE_AGENT]') === 0;
     var labelText = rawMsg;
     var footText = timeLeft(row, now);
     if (isOrder) {
@@ -235,6 +236,9 @@
     } else if (isPing) {
       labelText = 'Newsletter signup — send 15% partner promo code.';
       footText = 'Promo code ping';
+    } else if (isAgent) {
+      labelText = rawMsg.slice(12).trim();
+      footText = 'Live agent request';
     }
     var text = el('p', 'ai-text', labelText);
     var actions = el('div', 'ai-actions');

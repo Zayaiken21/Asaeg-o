@@ -1,0 +1,160 @@
+/* faq.js — Dedicated FAQ page bootstrapping
+ * Loads live support settings & catalog from Supabase so the Help Concierge,
+ * Order Tracking tab, and footer contact info stay in sync with the store.
+ */
+(function () {
+  'use strict';
+
+  const CONFIG = window.ASAEG_CONFIG || {};
+  let clientPromise = null;
+
+  function $(id) { return document.getElementById(id); }
+
+  function formatPhone(raw) {
+    const digits = String(raw || '').replace(/\D/g, '');
+    if (digits.length === 10) return '+1 (' + digits.slice(0, 3) + ') ' + digits.slice(3, 6) + '-' + digits.slice(6);
+    if (digits.length === 11 && digits[0] === '1') {
+      return '+1 (' + digits.slice(1, 4) + ') ' + digits.slice(4, 7) + '-' + digits.slice(7);
+    }
+    return String(raw || '');
+  }
+
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.onload = resolve;
+      s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  }
+
+  async function getClient() {
+    if (!CONFIG.supabaseUrl || !CONFIG.supabaseAnonKey) return null;
+    if (!clientPromise) {
+      clientPromise = (async () => {
+        if (!window.supabase) {
+          await loadScript(CONFIG.supabaseCdn || 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2');
+        }
+        return window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey);
+      })().catch(() => null);
+    }
+    return clientPromise;
+  }
+
+  function renderFooterContact(store) {
+    const host = $('footContact');
+    if (!host) return;
+    host.replaceChildren();
+    if (store.contactEmail) {
+      const a = document.createElement('a');
+      a.href = 'mailto:' + store.contactEmail;
+      a.textContent = store.contactEmail;
+      host.appendChild(a);
+    }
+    const phone = store.support && store.support.phone ? String(store.support.phone).trim() : '';
+    if (phone) {
+      const digits = phone.replace(/\D/g, '');
+      const tel = digits.length === 10 ? '+1' + digits
+        : (digits.length === 11 && digits[0] === '1' ? '+' + digits : phone.replace(/[^\d+]/g, ''));
+      const a = document.createElement('a');
+      a.className = 'foot-phone';
+      a.href = 'tel:' + tel;
+      a.textContent = formatPhone(phone);
+      host.appendChild(a);
+    }
+    if ($('footName') && store.name) $('footName').textContent = store.name;
+    if ($('copyright')) {
+      $('copyright').textContent = '\u00A9 ' + new Date().getFullYear() + ' ' + (store.name || 'Asaeg-o Store') + '. All rights reserved.';
+    }
+  }
+
+  function bindTriggers() {
+    document.querySelectorAll('[data-open-support]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.getAttribute('data-open-support');
+        if (mode === 'track' && window.AsaegSupport && window.AsaegSupport.openTrack) {
+          window.AsaegSupport.openTrack();
+          return;
+        }
+        const fab = $('supportFab');
+        if (fab) fab.click();
+      });
+    });
+
+    if (location.hash) {
+      const target = document.getElementById(location.hash.slice(1));
+      if (target) {
+        if (target.tagName === 'DETAILS') target.open = true;
+        const parentGroup = target.closest('.faq-group');
+        if (parentGroup) setTimeout(() => target.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+      }
+    }
+  }
+
+  function resolveCrossPageHashLinks() {
+    // Allow chatbot links like #policy-returns or #shop to navigate back to index.html cleanly
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest('a[href^="#"]');
+      if (!a) return;
+      const href = a.getAttribute('href');
+      if (!href || href === '#') return;
+      const id = href.slice(1);
+      if (document.getElementById(id)) return;
+      if (['shop', 'marketplaces', 'how', 'conditions', 'policies', 'policy-returns', 'policy-shipping', 'policy-damaged', 'policy-cancel', 'policy-condition', 'policy-privacy', 'policy-terms', 'featured', 'newsletter'].includes(id)) {
+        e.preventDefault();
+        location.href = 'index.html' + href;
+      }
+    });
+  }
+
+  async function init() {
+    bindTriggers();
+    resolveCrossPageHashLinks();
+    if ($('copyright')) {
+      $('copyright').textContent = '\u00A9 ' + new Date().getFullYear() + ' Asaeg-o Store. All rights reserved.';
+    }
+
+    let store = { name: 'Asaeg-o Store', support: { enabled: true } };
+    let products = [];
+
+    try {
+      const c = await getClient();
+      if (c) {
+        const [settingsRes, prodRes] = await Promise.all([
+          c.from('store_settings').select('settings').eq('id', 1).maybeSingle(),
+          c.from('products').select('sku,title,price,quantity,condition,image_url').eq('published', true).limit(100)
+        ]);
+        if (settingsRes && !settingsRes.error && settingsRes.data && settingsRes.data.settings) {
+          store = Object.assign(store, settingsRes.data.settings);
+        }
+        if (prodRes && !prodRes.error && Array.isArray(prodRes.data)) {
+          products = prodRes.data.map((r) => ({
+            id: r.sku,
+            title: r.title,
+            price: Number(r.price) || 0,
+            quantity: Number(r.quantity) || 0,
+            condition: r.condition || 'Used',
+            image: r.image_url || ''
+          }));
+        }
+      }
+    } catch {
+      /* keep static FAQ page fully functional offline or if Supabase is unreachable */
+    }
+
+    renderFooterContact(store);
+    if (window.AsaegSupport) {
+      window.AsaegSupport.init(store.support || { enabled: true }, getClient, () => ({
+        products,
+        openProduct: (sku) => {
+          location.href = 'index.html?item=' + encodeURIComponent(sku);
+        }
+      }));
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();

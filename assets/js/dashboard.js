@@ -342,10 +342,32 @@
   /* ---------- Customer Inbox, Orders & Promo Code Pings ---------- */
   var SIGNUP_MARKER = '[NEWSLETTER_SIGNUP]';
   var ORDER_MARKER = '[ORDER] ';
+  var AGENT_MARKER = '[LIVE_AGENT]';
   var promoRowsList = [];
   var orderRowsList = [];
+  var trackingMap = {};
   var threads = {};
   var activeKey = null;
+
+  function formatUSPhone(raw) {
+    var digits = String(raw || '').replace(/\D/g, '');
+    if (digits.length === 10) return '+1 (' + digits.slice(0, 3) + ') ' + digits.slice(3, 6) + '-' + digits.slice(6);
+    if (digits.length === 11 && digits[0] === '1') {
+      return '+1 (' + digits.slice(1, 4) + ') ' + digits.slice(4, 7) + '-' + digits.slice(7);
+    }
+    return String(raw || '');
+  }
+
+  function buildCarrierUrl(carrier, num) {
+    var clean = String(num || '').replace(/\s+/g, '');
+    if (!clean) return '';
+    var c = String(carrier || '').toLowerCase();
+    if (c === 'usps') return 'https://tools.usps.com/go/TrackConfirmAction?tLabels=' + encodeURIComponent(clean);
+    if (c === 'ups') return 'https://www.ups.com/track?tracknum=' + encodeURIComponent(clean);
+    if (c === 'fedex') return 'https://www.fedex.com/fedextrack/?trknbr=' + encodeURIComponent(clean);
+    if (c === 'dhl') return 'https://www.dhl.com/us-en/home/tracking.html?tracking-id=' + encodeURIComponent(clean);
+    return '';
+  }
 
   function isNewsletterRow(row) {
     return String(row && row.message || '').indexOf(SIGNUP_MARKER) === 0;
@@ -409,6 +431,19 @@
     if (!keys.length) activeKey = null;
     else if (!activeKey || !threads[activeKey]) activeKey = keys[0];
 
+    try {
+      var tRes = await sb.from('order_tracking').select('*').limit(500);
+      var nextMap = {};
+      if (!tRes.error && Array.isArray(tRes.data)) {
+        tRes.data.forEach(function (t) {
+          if (t && t.order_id) nextMap[String(t.order_id).toUpperCase()] = t;
+        });
+      }
+      trackingMap = nextMap;
+    } catch (_) {
+      trackingMap = {};
+    }
+
     setMsg('msgsMsg', '', '');
     renderOrders();
     renderThreads(now);
@@ -416,7 +451,14 @@
     renderPromoQueue();
   }
 
+  function trackingFor(ord) {
+    var id = String((ord && ord.orderId) || '').toUpperCase();
+    return (id && trackingMap[id]) || null;
+  }
+
   function orderStatusFor(row, ord) {
+    var t = trackingFor(ord);
+    if (t && t.status) return t.status;
     var map = currentSettings.orderStatuses || {};
     return map[ord.orderId] || (row.handled ? 'shipped' : (ord.status || 'pending'));
   }
@@ -475,7 +517,7 @@
     if (!filtered.length) {
       var trE = document.createElement('tr');
       var tdE = document.createElement('td');
-      tdE.colSpan = 7;
+      tdE.colSpan = 8;
       tdE.className = 'hint';
       tdE.style.padding = '24px';
       tdE.style.textAlign = 'center';
@@ -490,6 +532,8 @@
       ['processing', 'To fulfill'],
       ['shipped', 'Shipped'],
       ['delivered', 'Delivered'],
+      ['return_label', 'Return label sent'],
+      ['refunded', 'Refunded'],
       ['cancelled', 'Cancelled']
     ];
 
@@ -518,12 +562,15 @@
       custTd.append(cName, cEmail);
       if (ord.phone) {
         var cPhone = document.createElement('a');
-        cPhone.className = 'hint mono';
+        cPhone.className = 'hint';
         cPhone.style.display = 'inline-block';
         cPhone.style.color = 'var(--accent)';
         cPhone.style.textDecoration = 'none';
-        cPhone.href = 'tel:' + String(ord.phone).replace(/[^\d+]/g, '');
-        cPhone.textContent = String(ord.phone);
+        cPhone.style.fontVariantNumeric = 'tabular-nums';
+        var pDigits = String(ord.phone).replace(/\D/g, '');
+        var telHref = pDigits.length === 10 ? '+1' + pDigits : (pDigits.length === 11 && pDigits[0] === '1' ? '+' + pDigits : String(ord.phone).replace(/[^\d+]/g, ''));
+        cPhone.href = 'tel:' + telHref;
+        cPhone.textContent = formatUSPhone(ord.phone);
         custTd.appendChild(cPhone);
       }
       var cAddr = document.createElement('div');
@@ -561,17 +608,122 @@
         if (entry.status === pair[0]) opt.selected = true;
         sel.appendChild(opt);
       });
+      var trk = trackingFor(ord);
       sel.addEventListener('change', async function () {
         var nextStatus = sel.value;
         var map = Object.assign({}, currentSettings.orderStatuses || {});
         map[ord.orderId] = nextStatus;
-        var handled = nextStatus === 'shipped' || nextStatus === 'delivered' || nextStatus === 'cancelled';
+        var handled = nextStatus === 'shipped' || nextStatus === 'delivered' || nextStatus === 'refunded' || nextStatus === 'cancelled';
         var sRes = await persistSettings(Object.assign({}, currentSettings, { orderStatuses: map }));
         await sb.from('support_messages').update({ handled: handled }).eq('id', row.id);
+        try {
+          await sb.from('order_tracking').upsert({
+            order_id: String(ord.orderId || '').toUpperCase(),
+            status: nextStatus,
+            carrier: (trk && trk.carrier) || null,
+            tracking_number: (trk && trk.tracking_number) || null,
+            tracking_url: (trk && trk.tracking_url) || null,
+            item_title: String(ord.title || '').slice(0, 120) || null,
+            sku: String(ord.sku || '').slice(0, 48) || null,
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'order_id' });
+        } catch (_) {}
         if (sRes.error) setMsg('commerceMsg', 'Status update failed: ' + sRes.error.message, 'err');
         else loadMessages();
       });
       statusTd.appendChild(sel);
+
+      var trackTd = document.createElement('td');
+      var trackWrap = document.createElement('div');
+      trackWrap.style.display = 'grid';
+      trackWrap.style.gap = '4px';
+      trackWrap.style.minWidth = '155px';
+
+      var carrierSel = document.createElement('select');
+      carrierSel.ariaLabel = 'Carrier for ' + (ord.orderId || 'order');
+      carrierSel.style.minHeight = '30px';
+      carrierSel.style.padding = '3px 6px';
+      carrierSel.style.fontSize = '12px';
+      ['USPS', 'UPS', 'FedEx', 'DHL', 'Local Pickup', 'Other'].forEach(function (name) {
+        var opt = document.createElement('option');
+        opt.value = name;
+        opt.textContent = name;
+        if (trk && trk.carrier === name) opt.selected = true;
+        carrierSel.appendChild(opt);
+      });
+
+      var trackInput = document.createElement('input');
+      trackInput.type = 'text';
+      trackInput.placeholder = 'Tracking #';
+      trackInput.value = (trk && trk.tracking_number) || '';
+      trackInput.maxLength = 64;
+      trackInput.style.minHeight = '30px';
+      trackInput.style.padding = '4px 7px';
+      trackInput.style.fontSize = '12px';
+      trackInput.style.fontFamily = 'var(--font-mono)';
+
+      var trackRow = document.createElement('div');
+      trackRow.style.display = 'flex';
+      trackRow.style.gap = '4px';
+      trackRow.style.alignItems = 'center';
+
+      var saveTrack = Object.assign(document.createElement('button'), { type: 'button', className: 'ghost small', textContent: 'Save' });
+      saveTrack.style.minHeight = '28px';
+      saveTrack.style.padding = '2px 8px';
+      saveTrack.style.fontSize = '11px';
+      saveTrack.addEventListener('click', async function () {
+        var oid = String(ord.orderId || '').toUpperCase();
+        if (!oid) return;
+        var carrier = carrierSel.value;
+        var tNum = trackInput.value.trim();
+        var tUrl = buildCarrierUrl(carrier, tNum) || null;
+        var nextStatus = sel.value;
+        if (tNum && (nextStatus === 'pending' || nextStatus === 'processing')) {
+          nextStatus = 'shipped';
+        }
+        saveTrack.disabled = true;
+        saveTrack.textContent = 'Saving...';
+        var res = await sb.from('order_tracking').upsert({
+          order_id: oid,
+          status: nextStatus,
+          carrier: carrier || null,
+          tracking_number: tNum || null,
+          tracking_url: tUrl,
+          item_title: String(ord.title || '').slice(0, 120) || null,
+          sku: String(ord.sku || '').slice(0, 48) || null,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'order_id' });
+        if (res.error) {
+          saveTrack.disabled = false;
+          saveTrack.textContent = 'Save';
+          setMsg('commerceMsg', 'Tracking save failed (make sure Supabase Section 8 SQL is run): ' + res.error.message, 'err');
+          return;
+        }
+        var map = Object.assign({}, currentSettings.orderStatuses || {});
+        map[ord.orderId] = nextStatus;
+        await persistSettings(Object.assign({}, currentSettings, { orderStatuses: map }));
+        if (nextStatus === 'shipped' || nextStatus === 'delivered' || nextStatus === 'refunded' || nextStatus === 'cancelled') {
+          await sb.from('support_messages').update({ handled: true }).eq('id', row.id);
+        }
+        setMsg('commerceMsg', 'Tracking saved for ' + oid + '.', 'ok');
+        await loadMessages();
+      });
+
+      trackRow.appendChild(saveTrack);
+      if (trk && trk.tracking_url) {
+        var tLink = document.createElement('a');
+        tLink.href = trk.tracking_url;
+        tLink.target = '_blank';
+        tLink.rel = 'noopener noreferrer';
+        tLink.className = 'hint';
+        tLink.style.color = 'var(--accent)';
+        tLink.style.fontSize = '11px';
+        tLink.style.textDecoration = 'none';
+        tLink.textContent = 'Track ↗';
+        trackRow.appendChild(tLink);
+      }
+      trackWrap.append(carrierSel, trackInput, trackRow);
+      trackTd.appendChild(trackWrap);
 
       var actTd = document.createElement('td');
       var wrap = document.createElement('div');
@@ -579,7 +731,7 @@
 
       var copyAddr = Object.assign(document.createElement('button'), { type: 'button', className: 'ghost small', textContent: 'Copy addr' });
       copyAddr.addEventListener('click', function () {
-        var txt = [row.name, ord.address, ord.phone ? 'Phone: ' + ord.phone : '', row.email].filter(Boolean).join('\n');
+        var txt = [row.name, ord.address, ord.phone ? 'Phone: ' + formatUSPhone(ord.phone) : '', row.email].filter(Boolean).join('\n');
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(txt).then(function () {
             copyAddr.textContent = 'Copied';
@@ -590,7 +742,18 @@
 
       var mail = document.createElement('a');
       mail.className = 'btn-link ghost small';
-      mail.href = 'mailto:' + encodeURIComponent(row.email || '') + '?subject=' + encodeURIComponent('Update on your Asaeg-o order ' + (ord.orderId || ''));
+      var activeCarrier = (trk && trk.carrier) || '';
+      var activeNum = (trk && trk.tracking_number) || '';
+      var activeUrl = (trk && trk.tracking_url) || '';
+      var mailBody = 'Hi ' + (row.name || 'there') + ',\n\n'
+        + 'Here is an update on your Asaeg-o order ' + (ord.orderId || '') + ' (' + (ord.title || 'Item') + '):\n'
+        + 'Status: ' + entry.status.replace('_', ' ') + '\n'
+        + (activeNum ? 'Carrier: ' + activeCarrier + '\nTracking #: ' + activeNum + '\n' : '')
+        + (activeUrl ? 'Track online: ' + activeUrl + '\n' : '')
+        + '\nYou can also check live status anytime in Help → Track order on our website.\n\nThank you for shopping with Asaeg-o!';
+      mail.href = 'mailto:' + encodeURIComponent(row.email || '')
+        + '?subject=' + encodeURIComponent('Update on your Asaeg-o order ' + (ord.orderId || ''))
+        + '&body=' + encodeURIComponent(mailBody);
       mail.textContent = 'Email';
 
       var del = Object.assign(document.createElement('button'), { type: 'button', className: 'danger small', textContent: 'Delete' });
@@ -603,7 +766,7 @@
       wrap.append(copyAddr, mail, del);
       actTd.appendChild(wrap);
 
-      tr.append(idTd, custTd, itemTd, totalTd, payTd, statusTd, actTd);
+      tr.append(idTd, custTd, itemTd, totalTd, payTd, statusTd, trackTd, actTd);
       tbody.appendChild(tr);
     });
   }
@@ -771,19 +934,37 @@
     var item = document.createElement('article');
     item.className = 'bubble' + (row.handled ? ' is-handled' : '');
 
+    var rawMsg = String(row.message || '');
+    var isAgentReq = rawMsg.indexOf(AGENT_MARKER) === 0;
+    var cleanMsg = isAgentReq ? rawMsg.slice(AGENT_MARKER.length).trim() : rawMsg;
+
     var head = document.createElement('header');
     head.className = 'bubble-head';
     var when = document.createElement('time');
     when.dateTime = row.created_at;
     when.textContent = formatNY(row.created_at);
+    var badges = document.createElement('span');
+    badges.style.display = 'inline-flex';
+    badges.style.gap = '6px';
+    badges.style.alignItems = 'center';
+    if (isAgentReq) {
+      var agentBadge = document.createElement('span');
+      agentBadge.className = 'bubble-status';
+      agentBadge.style.background = '#DBEAFE';
+      agentBadge.style.color = '#1D4ED8';
+      agentBadge.style.borderColor = '#BFDBFE';
+      agentBadge.textContent = 'Live agent';
+      badges.appendChild(agentBadge);
+    }
     var status = document.createElement('span');
     status.className = 'bubble-status';
     status.textContent = row.handled ? 'Handled' : 'Open';
-    head.append(when, status);
+    badges.appendChild(status);
+    head.append(when, badges);
 
     var body = document.createElement('p');
     body.className = 'bubble-text';
-    body.textContent = row.message || '';
+    body.textContent = cleanMsg;
 
     var foot = document.createElement('footer');
     foot.className = 'bubble-foot';

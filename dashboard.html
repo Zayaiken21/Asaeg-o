@@ -21,8 +21,8 @@
   <script type="importmap">
   {
     "imports": {
-      "three": "/vendor/three/three.module.js",
-      "three/addons/": "/vendor/three-addons/"
+      "three": "./vendor/three/three.module.js",
+      "three/addons/": "./vendor/three-addons/"
     }
   }
   </script>
@@ -32,7 +32,7 @@
   <script src="assets/js/spin-viewer.js?v=20261226f" defer></script>
   <script type="module" src="assets/js/viewer3d.js?v=20261226f"></script>
   <script src="assets/js/studio-builder.js?v=20261226f" defer></script>
-  <script src="assets/js/dashboard.js?v=20261226l" defer></script>
+  <script src="assets/js/dashboard.js?v=20261227f" defer></script>
 
   <style>
     :root {
@@ -886,6 +886,8 @@
                 <option value="processing">To fulfill</option>
                 <option value="shipped">Shipped</option>
                 <option value="delivered">Delivered</option>
+                <option value="return_label">Return label sent</option>
+                <option value="refunded">Refunded</option>
                 <option value="cancelled">Cancelled</option>
               </select>
               <button class="ghost small" type="button" id="ordersRefresh">Refresh orders</button>
@@ -904,6 +906,7 @@
                   <th class="num">Total</th>
                   <th>Payment</th>
                   <th>Status</th>
+                  <th>Tracking</th>
                   <th>Actions</th>
                 </tr>
               </thead>

@@ -233,3 +233,105 @@ begin
 exception when others then
   raise notice 'Skipping purge-old-site-events cron setup: %', sqlerrm;
 end $$;
+
+-- ---------- 8. Order tracking & live-agent queue ----------
+-- Private fulfillment status & tracking numbers. Direct table access is
+-- admins-only; shoppers can ONLY look up a single exact order number via
+-- lookup_order_tracking() which never returns names, emails, phones, or addresses.
+create table if not exists public.order_tracking (
+  order_id text primary key check (char_length(order_id) between 4 and 40),
+  status text not null default 'pending' check (status in (
+    'pending', 'processing', 'shipped', 'delivered', 'return_label', 'refunded', 'cancelled'
+  )),
+  carrier text,
+  tracking_number text,
+  tracking_url text,
+  item_title text,
+  sku text,
+  updated_at timestamptz not null default now()
+);
+alter table public.order_tracking enable row level security;
+
+drop policy if exists "admins manage order tracking" on public.order_tracking;
+create policy "admins manage order tracking"
+  on public.order_tracking for all
+  to authenticated
+  using (exists (select 1 from public.admins a where a.user_id = auth.uid()))
+  with check (exists (select 1 from public.admins a where a.user_id = auth.uid()));
+
+-- Creates an initial 'pending' tracking row on checkout (never overwrites existing rows)
+create or replace function public.register_order_tracking(
+  p_order_id text,
+  p_item_title text default null,
+  p_sku text default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if p_order_id is null or char_length(trim(p_order_id)) < 4 then
+    return;
+  end if;
+  insert into public.order_tracking (order_id, status, item_title, sku, updated_at)
+  values (
+    upper(trim(left(p_order_id, 40))),
+    'pending',
+    left(coalesce(p_item_title, ''), 120),
+    left(coalesce(p_sku, ''), 48),
+    now()
+  )
+  on conflict (order_id) do nothing;
+end;
+$$;
+grant execute on function public.register_order_tracking(text, text, text) to anon, authenticated;
+
+-- Public single-order lookup (non-sensitive fulfillment fields only)
+create or replace function public.lookup_order_tracking(p_order_id text)
+returns table (
+  order_id text,
+  status text,
+  carrier text,
+  tracking_number text,
+  tracking_url text,
+  item_title text,
+  sku text,
+  updated_at timestamptz
+)
+language sql
+security definer
+stable
+set search_path = public
+as $$
+  select
+    ot.order_id,
+    ot.status,
+    ot.carrier,
+    ot.tracking_number,
+    ot.tracking_url,
+    ot.item_title,
+    ot.sku,
+    ot.updated_at
+  from public.order_tracking ot
+  where ot.order_id = upper(trim(coalesce(p_order_id, '')))
+  limit 1;
+$$;
+grant execute on function public.lookup_order_tracking(text) to anon, authenticated;
+
+-- Public anonymous queue count for [LIVE_AGENT] handoff requests (zero personal data)
+create or replace function public.get_agent_queue_position(p_created_at timestamptz default now())
+returns integer
+language sql
+security definer
+stable
+set search_path = public
+as $$
+  select greatest(1, count(*)::integer)
+  from public.support_messages
+  where handled = false
+    and message like '[LIVE_AGENT]%'
+    and created_at <= coalesce(p_created_at, now());
+$$;
+grant execute on function public.get_agent_queue_position(timestamptz) to anon, authenticated;
+

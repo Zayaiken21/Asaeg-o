@@ -3,7 +3,9 @@
 <head>
   <script>
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-    if (location.hash && !['#shop', '#marketplaces', '#how', '#conditions', '#faq'].includes(location.hash)) {
+    if (location.hash === '#faq') {
+      location.replace('faq.html');
+    } else if (location.hash && !['#shop', '#marketplaces', '#how', '#conditions', '#policies'].includes(location.hash)) {
       history.replaceState(null, '', location.pathname + location.search);
     }
   </script>
@@ -55,21 +57,21 @@
   <script type="importmap">
   {
     "imports": {
-      "three": "/vendor/three/three.module.js",
-      "three/addons/": "/vendor/three-addons/"
+      "three": "./vendor/three/three.module.js",
+      "three/addons/": "./vendor/three-addons/"
     }
   }
   </script>
 
-  <link rel="stylesheet" href="assets/css/site.css?v=20261227e" onerror="if(!this.dataset.r){this.dataset.r='1';this.href='assets/css/site.css?v=20261227e&r='+Date.now();}">
+  <link rel="stylesheet" href="assets/css/site.css?v=20261227g" onerror="if(!this.dataset.r){this.dataset.r='1';this.href='assets/css/site.css?v=20261227g&r='+Date.now();}">
   <script src="assets/js/config.js?v=20261226a" defer></script>
-  <script src="assets/js/support.js?v=20261227e" defer></script>
+  <script src="assets/js/support.js?v=20261227g" defer></script>
   <script src="assets/js/analytics.js?v=20261226a" defer></script>
-  <script src="assets/js/admin-bar.js?v=20261226j" defer></script>
-  <script src="assets/js/promos.js?v=20261227e" defer></script>
+  <script src="assets/js/admin-bar.js?v=20261227g" defer></script>
+  <script src="assets/js/promos.js?v=20261227f" defer></script>
   <script src="assets/js/spin-viewer.js?v=20261226k" defer></script>
   <script type="module" src="assets/js/viewer3d.js?v=20261226f"></script>
-  <script src="assets/js/store.js?v=20261227e" defer></script>
+  <script src="assets/js/store.js?v=20261227g" defer></script>
   <script src="assets/js/resin.js?v=20261226b" defer></script>
 
   <!-- Initial structured data (enriched dynamically with live products in store.js) -->
@@ -104,7 +106,7 @@
 
   <!-- ===================== SLIM TRUST STRIP (non-sticky so mobile header stays compact) ===================== -->
   <div class="trust-bar" role="region" aria-label="Store guarantees">
-    <div class="wrap trust-bar-inner">
+    <div class="trust-bar-inner">
       <span class="trust-bar-item">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 2.5 4v4c0 3.3 2.3 5.6 5.5 6.5 3.2-.9 5.5-3.2 5.5-6.5V4L8 1.5Z"/><path d="m5.8 8.2 1.5 1.5 3.2-3.2"/></svg>
         Inspected &amp; condition-graded
@@ -124,7 +126,7 @@
 
   <!-- ===================== 3-ZONE STICKY HEADER ===================== -->
   <header class="site-header">
-    <div class="wrap header-row">
+    <div class="header-row">
       <a class="brand" href="#top" aria-label="Asaeg-o home">
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 48 48" focusable="false">
@@ -159,7 +161,7 @@
         <a class="hide-xs" href="#shop">Shop</a>
         <a class="hide-sm" href="#marketplaces">Marketplaces</a>
         <a class="hide-sm" href="#how">How it works</a>
-        <a class="hide-sm" href="#faq">FAQ</a>
+        <a class="hide-sm" href="faq.html">FAQ</a>
       </nav>
 
       <div class="header-actions">
@@ -415,15 +417,19 @@
         </div>
       </section>
 
-      <!-- ===================== 7. FAQ & STORE POLICIES ===================== -->
-      <section class="block faq-section" id="faq" aria-labelledby="faq-title">
-        <div class="section-head">
-          <div>
-            <p class="section-kicker">Answers before you buy</p>
-            <h2 class="section" id="faq-title">Frequently asked questions</h2>
+      <!-- ===================== 7. FAQ CALLOUT & STORE POLICIES ===================== -->
+      <section class="block faq-section" id="faq-summary" aria-labelledby="faq-callout-title">
+        <div class="faq-callout">
+          <div class="faq-callout-copy">
+            <p class="section-kicker">Help center &amp; answers</p>
+            <h2 class="section" id="faq-callout-title">Questions before you buy?</h2>
+            <p class="faq-callout-sub">Read our full FAQ for shipping speeds, tracking updates, unified 30-day free returns (we pay the label back), condition grades, and marketplace comparisons.</p>
+          </div>
+          <div class="faq-callout-actions">
+            <a class="btn btn-primary" href="faq.html">View full FAQ</a>
+            <a class="btn btn-secondary" href="#policies">Store policies</a>
           </div>
         </div>
-        <div class="faq-list" id="faqList"></div>
 
         <div class="policies-block" id="policies" aria-labelledby="policies-title">
           <div class="policies-head">
@@ -559,7 +565,7 @@
             <a href="#policy-returns">30-day free returns</a>
             <a href="#policy-shipping">Shipping policy</a>
             <a href="#policy-privacy">Privacy &amp; terms</a>
-            <a href="#faq">FAQ</a>
+            <a href="faq.html">FAQ &amp; Help Center</a>
           </div>
         </nav>
       </div>
@@ -774,39 +780,88 @@
     </div>
   </dialog>
 
-  <!-- ===================== CUSTOMER SUPPORT WIDGET ===================== -->
+  <!-- ===================== CUSTOMER SUPPORT CONCIERGE ===================== -->
   <aside class="support" id="support" data-side="right" hidden aria-label="Customer support">
     <div class="support-panel" id="supportPanel" role="dialog" aria-labelledby="supportTitle" hidden>
       <header class="support-head">
-        <div>
-          <h2 id="supportTitle">Customer support</h2>
-          <p class="support-hours" id="supportHours" hidden></p>
+        <div class="support-brand">
+          <span class="support-dot" aria-hidden="true"></span>
+          <div>
+            <h2 id="supportTitle">Asaeg-o Support</h2>
+            <p class="support-hours" id="supportHours">Instant help · Live agent handoff</p>
+          </div>
         </div>
-        <button class="support-close" id="supportClose" type="button" aria-label="Close support">&times;</button>
+        <div class="support-head-actions">
+          <button class="support-reset" id="supportReset" type="button" aria-label="Start new chat" title="New chat" hidden>New</button>
+          <button class="support-close" id="supportClose" type="button" aria-label="Close support">&times;</button>
+        </div>
       </header>
-      <p class="support-greeting" id="supportGreeting"></p>
-      <div class="support-channels" id="supportChannels"></div>
-      <button class="support-toggle" id="supportFormToggle" type="button" aria-expanded="false" aria-controls="supportForm" hidden>Send us a message</button>
-      <form class="support-form" id="supportForm" hidden>
-        <label for="supportName">Name</label>
-        <input id="supportName" name="name" required autocomplete="name" maxlength="120">
-        <label for="supportEmail">Email</label>
-        <input id="supportEmail" name="email" type="email" required autocomplete="email" maxlength="200">
-        <label for="supportMessage">Message</label>
-        <textarea id="supportMessage" name="message" required maxlength="1000"></textarea>
-        <label class="support-check" for="supportForwardEmail">
-          <input id="supportForwardEmail" type="checkbox">
-          <span>Email me a copy of this message</span>
-        </label>
-        <p class="support-note">Messages are kept for 24 hours and then deleted, unless you ask for an email copy.</p>
-        <div class="hp" aria-hidden="true">
-          <label for="supportWebsite">Leave this field empty</label>
-          <input id="supportWebsite" name="website" tabindex="-1" autocomplete="off">
+
+      <div class="support-tabs" role="tablist" aria-label="Support options">
+        <button class="support-tab" type="button" role="tab" data-tab="chat" aria-selected="true">Chat</button>
+        <button class="support-tab" type="button" role="tab" data-tab="track" aria-selected="false">Track order</button>
+        <button class="support-tab" type="button" role="tab" data-tab="contact" aria-selected="false">Contact</button>
+      </div>
+
+      <!-- Tab 1: Smart Concierge Chat -->
+      <div class="support-pane is-active" data-pane="chat" role="tabpanel">
+        <!-- Compact intake shown before chat starts -->
+        <div class="chat-intake" id="chatIntake">
+          <p class="support-greeting" id="supportGreeting">Enter your info to start chatting with Asaeg-o Support for instant answers, item search, or a live agent.</p>
+          <form class="chat-intake-form" id="chatIntakeForm" novalidate>
+            <input id="supportName" name="name" type="text" required autocomplete="name" maxlength="120" placeholder="Your name" aria-label="Your name">
+            <input id="supportEmail" name="email" type="email" required autocomplete="email" maxlength="200" placeholder="Your email (for follow-up)" aria-label="Your email">
+            <div class="hp" aria-hidden="true">
+              <label for="supportWebsite">Leave empty</label>
+              <input id="supportWebsite" name="website" tabindex="-1" autocomplete="off">
+            </div>
+            <button class="btn btn-primary btn-full chat-start-btn" type="submit">Start chat</button>
+            <p class="support-status" id="intakeStatus" role="status"></p>
+          </form>
+          <div class="chat-quick-shortcuts">
+            <button type="button" class="chat-chip" data-quick-tab="track">Track an order</button>
+            <button type="button" class="chat-chip" data-quick-ask="30-day return policy">30-day returns</button>
+            <button type="button" class="chat-chip" data-quick-ask="shipping rates and delivery time">Shipping</button>
+          </div>
         </div>
-        <button class="btn btn-primary btn-full support-send" id="supportSend" type="submit">Send message</button>
-        <p class="support-status" id="supportStatus" role="status"></p>
-      </form>
+
+        <!-- Active chat thread -->
+        <div class="chat-thread-wrap" id="chatThreadWrap" hidden>
+          <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
+          <div class="chat-chips" id="chatChips"></div>
+          <form class="chat-composer" id="chatComposer" novalidate>
+            <label class="sr-only" for="chatInput">Ask a question or enter an order number</label>
+            <input id="chatInput" type="text" maxlength="500" autocomplete="off" placeholder="Ask a question or paste ORD-...">
+            <button class="chat-send-btn" id="chatSendBtn" type="submit" aria-label="Send message">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10 17 3l-4 14-3.2-5.2L3 10Z"/></svg>
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Tab 2: Live Order & Tracking Lookup -->
+      <div class="support-pane" data-pane="track" role="tabpanel" hidden>
+        <div class="track-wrap">
+          <p class="track-lead">Enter your order number (from checkout or email) to check fulfillment status and tracking.</p>
+          <form class="track-form" id="trackForm" novalidate>
+            <label class="sr-only" for="trackOrderId">Order number</label>
+            <input id="trackOrderId" type="text" maxlength="40" autocomplete="off" placeholder="e.g. ORD-AB12CD">
+            <button class="btn btn-primary track-btn" type="submit" id="trackSubmitBtn">Track</button>
+          </form>
+          <div class="track-result" id="trackResult" aria-live="polite"></div>
+          <p class="track-note">Need a refund? You have <strong>30 days</strong> to ship an item back—we pay for the prepaid return label.</p>
+        </div>
+      </div>
+
+      <!-- Tab 3: Direct Contact Channels -->
+      <div class="support-pane" data-pane="contact" role="tabpanel" hidden>
+        <div class="contact-wrap">
+          <div class="support-channels" id="supportChannels"></div>
+          <p class="contact-policy-note">30-day free returns on Direct, eBay, Amazon &amp; Walmart. Questions? Reach us anytime and we’ll respond promptly.</p>
+        </div>
+      </div>
     </div>
+
     <button class="support-fab" id="supportFab" type="button" aria-expanded="false" aria-controls="supportPanel">
       <svg class="support-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>
       <span id="supportLabel">Help</span>

@@ -2,12 +2,17 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
-    <loc>https://zayaiken21.github.io/asaeg-o/</loc>
+    <loc>https://zayaiken21.github.io/Asaeg-o/</loc>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
     <image:image>
-      <image:loc>https://zayaiken21.github.io/asaeg-o/assets/images/og_share_banner_1798313153166.jpg</image:loc>
+      <image:loc>https://zayaiken21.github.io/Asaeg-o/assets/images/og_share_banner_1798313153166.jpg</image:loc>
       <image:title>Asaeg-o Store – Verified New and Used Deals</image:title>
     </image:image>
+  </url>
+  <url>
+    <loc>https://zayaiken21.github.io/Asaeg-o/faq.html</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
   </url>
 </urlset>
