@@ -1,17 +1,22 @@
-/* Asaeg-o Store Service Worker (self-healing, MIME-validated)
+/* Asaeg-o Store Service Worker (subpath-safe, self-healing, MIME-validated)
+ * - Works identically at root (/) and GitHub Pages subpaths (/Asaeg-o/)
  * - Clears all legacy caches on activation so bad/redirected entries never stick
  * - Network-first for HTML, CSS, and JS so updates and styles always render reliably
  * - Strictly validates status 200, non-redirected, same-origin, and matching Content-Type
  * - Never returns undefined from event.respondWith()
  */
-const CACHE_NAME = 'asaeg-o-v20261227b';
+const CACHE_NAME = 'asaeg-o-v20261227c';
 const PRECACHE_URLS = [
-  '/manifest.webmanifest',
-  '/icon.svg',
-  '/apple-touch-icon.png',
-  '/pwa-192x192.png',
-  '/pwa-512x512.png'
+  'manifest.webmanifest',
+  'assets/icons/icon.svg',
+  'assets/icons/apple-touch-icon.png',
+  'assets/icons/pwa-192x192.png',
+  'assets/icons/pwa-512x512.png'
 ];
+
+function resolveScoped(rel) {
+  return new URL(rel, self.registration.scope).href;
+}
 
 function isCacheableFor(pathname, res) {
   if (!res || res.status !== 200 || res.redirected || res.type !== 'basic') return false;
@@ -28,11 +33,12 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
       .then((cache) => Promise.all(
-        PRECACHE_URLS.map((url) =>
-          fetch(url, { cache: 'reload' })
-            .then((res) => (isCacheableFor(url, res) ? cache.put(url, res) : undefined))
-            .catch(() => undefined)
-        )
+        PRECACHE_URLS.map((rel) => {
+          const abs = resolveScoped(rel);
+          return fetch(abs, { cache: 'reload' })
+            .then((res) => (isCacheableFor(new URL(abs).pathname, res) ? cache.put(abs, res) : undefined))
+            .catch(() => undefined);
+        })
       ))
       .then(() => self.skipWaiting())
   );
@@ -55,10 +61,10 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (
-    url.pathname.startsWith('/dashboard') ||
-    url.pathname.startsWith('/admin') ||
-    url.pathname.startsWith('/__') ||
-    url.pathname === '/sw.js'
+    url.pathname.includes('/dashboard') ||
+    url.pathname.includes('/admin') ||
+    url.pathname.includes('/__') ||
+    url.pathname.endsWith('/sw.js')
   ) {
     return;
   }
@@ -79,7 +85,9 @@ self.addEventListener('fetch', (event) => {
         .catch(() =>
           caches.match(req).then((hit) => {
             if (hit && isCacheableFor(url.pathname, hit)) return hit;
-            if (isDoc) return caches.match('/').then((home) => home || Response.error());
+            if (isDoc) {
+              return caches.match(self.registration.scope).then((home) => home || Response.error());
+            }
             return Response.error();
           })
         )

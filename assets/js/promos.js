@@ -138,7 +138,7 @@
   function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) return;
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('/sw.js', { scope: '/' })
+      navigator.serviceWorker.register('sw.js', { scope: './' })
         .then(function (reg) { if (reg && reg.update) reg.update().catch(function () {}); })
         .catch(function () {});
     });
@@ -207,7 +207,7 @@
     notice.id = 'pwaInstalledNotice';
     notice.setAttribute('role', 'status');
     var icon = make('img', 'pwa-notice-icon');
-    icon.src = '/apple-touch-icon.png';
+    icon.src = 'assets/icons/apple-touch-icon.png';
     icon.alt = '';
     icon.width = 36;
     icon.height = 36;
@@ -285,13 +285,13 @@
     var sheetHandle = make('span', 'ig-sheet-handle');
     var sheetTitle = make('div', 'ig-sheet-head');
     var sIcon = make('img', 'ig-sheet-icon');
-    sIcon.src = '/apple-touch-icon.png';
+    sIcon.src = 'assets/icons/apple-touch-icon.png';
     sIcon.alt = '';
     sIcon.width = 22;
     sIcon.height = 22;
     sIcon.loading = 'eager';
     sIcon.decoding = 'async';
-    sIcon.addEventListener('error', function () { sIcon.src = '/icon.svg'; }, { once: true });
+    sIcon.addEventListener('error', function () { sIcon.src = 'assets/icons/icon.svg'; }, { once: true });
     sheetTitle.append(sIcon, make('span', '', 'Asaeg-o Store'));
 
     var targetRow = make('div', 'ig-sheet-row is-target');
@@ -311,13 +311,13 @@
       if (i === 4) {
         var tile = make('div', 'ig-app-tile is-asaeg');
         var appImg = make('img');
-        appImg.src = '/apple-touch-icon.png';
+        appImg.src = 'assets/icons/apple-touch-icon.png';
         appImg.alt = 'Asaeg-o Home Screen icon';
         appImg.width = 40;
         appImg.height = 40;
         appImg.loading = 'eager';
         appImg.decoding = 'async';
-        appImg.addEventListener('error', function () { appImg.src = '/icon.svg'; }, { once: true });
+        appImg.addEventListener('error', function () { appImg.src = 'assets/icons/icon.svg'; }, { once: true });
         tile.append(appImg, make('span', '', 'Asaeg-o'), make('span', 'ig-tap-ring icon-ring'));
         grid.appendChild(tile);
       } else {
@@ -696,7 +696,7 @@
 
     var head = make('div', 'pp-head');
     var icon = make('img', 'pp-icon');
-    icon.src = '/apple-touch-icon.png';
+    icon.src = 'assets/icons/apple-touch-icon.png';
     icon.alt = '';
     icon.width = 40;
     icon.height = 40;

@@ -696,7 +696,10 @@
   }
 
   function copyItemLink(item, btn) {
-    const shareUrl = new URL(location.origin + '/item/' + encodeURIComponent(item.id));
+    const isStaticSubpath = /\.github\.io$/i.test(location.hostname);
+    const shareUrl = isStaticSubpath
+      ? new URL('?item=' + encodeURIComponent(item.id), location.href.split('#')[0].split('?')[0])
+      : new URL(location.origin + '/item/' + encodeURIComponent(item.id));
     const text = shareUrl.toString();
     const done = () => {
       btn.textContent = 'Link copied';
@@ -1538,7 +1541,7 @@
           '@id': siteUrl + '#store',
           name,
           url: siteUrl,
-          logo: location.origin + '/assets/images/og_share_banner_1798313153166.jpg',
+          logo: new URL('assets/images/og_share_banner_1798313153166.jpg', location.href).href,
           description: s.description || 'Verified new and pre-owned goods with unedited condition photos, sold direct and compared across eBay, Amazon, and Walmart.',
           email: s.contactEmail || undefined,
           telephone: phone || undefined,
@@ -1603,7 +1606,9 @@
               ? 'https://schema.org/NewCondition'
               : (p.condition === 'Refurbished' ? 'https://schema.org/RefurbishedCondition' : 'https://schema.org/UsedCondition');
             const availabilityUrl = p.quantity > 0 ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut';
-            const itemUrl = location.origin + '/item/' + encodeURIComponent(p.id);
+            const itemUrl = /\.github\.io$/i.test(location.hostname)
+              ? new URL('?item=' + encodeURIComponent(p.id), location.href.split('#')[0].split('?')[0]).href
+              : location.origin + '/item/' + encodeURIComponent(p.id);
 
             const directOffer = {
               '@type': 'Offer',

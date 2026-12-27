@@ -184,7 +184,12 @@ function sendIndexHtml(req, res, seoItem) {
   let html = baseHtml
     .replace('id="canonicalLink" href="/"', `id="canonicalLink" href="${escapeHtml(origin ? origin + '/' : '/')}"`)
     .replace('id="ogUrl" content="/"', `id="ogUrl" content="${escapeHtml(origin ? origin + '/' : '/')}"`)
+    .replaceAll('content="assets/images/', `content="${escapeHtml(origin)}/assets/images/`)
     .replaceAll('content="/assets/images/', `content="${escapeHtml(origin)}/assets/images/`);
+
+  if (seoItem) {
+    html = html.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n  <base href="/">');
+  }
 
   if (seoItem && origin) {
     const sku = String(seoItem.sku || '');
