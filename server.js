@@ -47,7 +47,7 @@ app.use((req, res, next) => {
   const decide = () => {
     if (decided) return;
     decided = true;
-    if (res.getHeader('Content-Encoding')) return;
+    if (res.headersSent || res.statusCode !== 200 || res.getHeader('Content-Encoding')) return;
     const ct = String(res.getHeader('Content-Type') || '');
     if (COMPRESSIBLE.test(ct)) useGzip = true;
   };
@@ -69,7 +69,8 @@ app.use((req, res, next) => {
       return origEnd.call(this, buf, undefined, cb);
     }
     zlib.gzip(buf, { level: 6 }, (err, zipped) => {
-      if (err) return origEnd.call(this, buf, undefined, cb);
+      if (err || res.headersSent) return origEnd.call(this, buf, undefined, cb);
+      res.removeHeader('Accept-Ranges');
       res.setHeader('Vary', 'Accept-Encoding');
       res.setHeader('Content-Encoding', 'gzip');
       res.setHeader('Content-Length', String(zipped.length));
@@ -236,12 +237,12 @@ function sendIndexHtml(req, res, seoItem) {
   res.type('html').send(html);
 }
 
-// Strong immutable caching for versioned static assets (?v=...)
-function versionedCache(req, res, next) {
-  if (req.query && req.query.v) {
+// Strong immutable caching for versioned static assets (?v=...) on successful file responses only
+function setAssetCacheHeaders(res) {
+  const req = res.req;
+  if (req && req.query && req.query.v) {
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
   }
-  next();
 }
 
 // Serve local Three.js ES modules (zero external CDN flakiness)
@@ -262,10 +263,11 @@ app.use('/assets/images', express.static(path.join(ROOT, 'assets', 'images'), {
   fallthrough: false,
   maxAge: '7d'
 }));
-app.use('/assets', versionedCache, express.static(path.join(ROOT, 'assets'), {
+app.use('/assets', express.static(path.join(ROOT, 'assets'), {
   dotfiles: 'ignore',
   fallthrough: false,
-  maxAge: '1h'
+  maxAge: '1h',
+  setHeaders: setAssetCacheHeaders
 }));
 
 // PWA icons & manifest served at root for iOS/Android compliance

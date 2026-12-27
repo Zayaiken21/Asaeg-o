@@ -138,7 +138,9 @@
   function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) return;
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
+      navigator.serviceWorker.register('/sw.js', { scope: '/' })
+        .then(function (reg) { if (reg && reg.update) reg.update().catch(function () {}); })
+        .catch(function () {});
     });
   }
 

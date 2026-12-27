@@ -1,11 +1,11 @@
-/* Asaeg-o Store Service Worker
- * - Network-first for HTML navigations so inventory/prices stay fresh
- * - Stale-while-revalidate for same-origin static assets & icons
- * - Never intercepts Supabase API calls, checkout redirects, or admin pages
+/* Asaeg-o Store Service Worker (self-healing, MIME-validated)
+ * - Clears all legacy caches on activation so bad/redirected entries never stick
+ * - Network-first for HTML, CSS, and JS so updates and styles always render reliably
+ * - Strictly validates status 200, non-redirected, same-origin, and matching Content-Type
+ * - Never returns undefined from event.respondWith()
  */
-const CACHE_NAME = 'asaeg-o-v20261227a';
+const CACHE_NAME = 'asaeg-o-v20261227b';
 const PRECACHE_URLS = [
-  '/',
   '/manifest.webmanifest',
   '/icon.svg',
   '/apple-touch-icon.png',
@@ -13,10 +13,27 @@ const PRECACHE_URLS = [
   '/pwa-512x512.png'
 ];
 
+function isCacheableFor(pathname, res) {
+  if (!res || res.status !== 200 || res.redirected || res.type !== 'basic') return false;
+  const ct = (res.headers.get('content-type') || '').toLowerCase();
+  if (/\.css$/i.test(pathname)) return ct.includes('text/css');
+  if (/\.m?js$/i.test(pathname)) return ct.includes('javascript');
+  if (/\.(png|jpe?g|svg|webp|gif|ico)$/i.test(pathname)) return ct.startsWith('image/');
+  if (/\.webmanifest$/i.test(pathname)) return ct.includes('manifest') || ct.includes('json');
+  if (ct.includes('text/html')) return true;
+  return false;
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_URLS).catch(() => undefined))
+      .then((cache) => Promise.all(
+        PRECACHE_URLS.map((url) =>
+          fetch(url, { cache: 'reload' })
+            .then((res) => (isCacheableFor(url, res) ? cache.put(url, res) : undefined))
+            .catch(() => undefined)
+        )
+      ))
       .then(() => self.skipWaiting())
   );
 });
@@ -40,45 +57,51 @@ self.addEventListener('fetch', (event) => {
   if (
     url.pathname.startsWith('/dashboard') ||
     url.pathname.startsWith('/admin') ||
+    url.pathname.startsWith('/__') ||
     url.pathname === '/sw.js'
   ) {
     return;
   }
 
-  // Network-first for HTML documents
-  if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
+  // Network-first for navigations, CSS, and JS (never poison styles or scripts)
+  const isDoc = req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html');
+  const isCode = /\.(css|m?js)$/i.test(url.pathname);
+  if (isDoc || isCode) {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          if (res && res.ok) {
+          if (isCacheableFor(url.pathname, res)) {
             const copy = res.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => undefined);
           }
           return res;
         })
-        .catch(() => caches.match(req).then((hit) => hit || caches.match('/')))
+        .catch(() =>
+          caches.match(req).then((hit) => {
+            if (hit && isCacheableFor(url.pathname, hit)) return hit;
+            if (isDoc) return caches.match('/').then((home) => home || Response.error());
+            return Response.error();
+          })
+        )
     );
     return;
   }
 
-  // Stale-while-revalidate for static assets (CSS, JS, images, icons, vendor Three.js)
-  if (
-    url.pathname.startsWith('/assets/') ||
-    url.pathname.startsWith('/vendor/') ||
-    /\.(png|jpg|jpeg|svg|webp|webmanifest|woff2?)$/i.test(url.pathname)
-  ) {
+  // Safe stale-while-revalidate for images, icons, manifest & fonts only
+  if (/\.(png|jpe?g|svg|webp|webmanifest|woff2?)$/i.test(url.pathname)) {
     event.respondWith(
       caches.match(req).then((cached) => {
+        const validCache = cached && isCacheableFor(url.pathname, cached) ? cached : null;
         const network = fetch(req)
           .then((res) => {
-            if (res && res.ok) {
+            if (isCacheableFor(url.pathname, res)) {
               const copy = res.clone();
               caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => undefined);
             }
             return res;
           })
-          .catch(() => cached);
-        return cached || network;
+          .catch(() => validCache || Response.error());
+        return validCache || network;
       })
     );
   }
