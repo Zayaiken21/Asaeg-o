@@ -109,6 +109,58 @@
     });
   }
 
+  function renderPopularDeals(products) {
+    const section = $('faqDeals');
+    const grid = $('faqDealsGrid');
+    if (!section || !grid) return;
+    const inStock = (products || []).filter((p) => p.quantity > 0).slice(0, 4);
+    if (!inStock.length) {
+      section.hidden = true;
+      return;
+    }
+    grid.replaceChildren();
+    inStock.forEach((p) => {
+      const li = document.createElement('li');
+      const a = document.createElement('a');
+      a.className = 'faq-deal-card';
+      a.href = 'index.html?item=' + encodeURIComponent(p.id);
+
+      const media = document.createElement('div');
+      media.className = 'faq-deal-media';
+      const img = document.createElement('img');
+      img.src = p.image || 'assets/icons/icon.svg';
+      img.alt = p.title || 'Item photo';
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.onerror = () => { img.onerror = null; img.src = 'assets/icons/icon.svg'; };
+      media.appendChild(img);
+
+      const body = document.createElement('div');
+      body.className = 'faq-deal-body';
+      const cond = document.createElement('span');
+      cond.className = 'faq-deal-cond';
+      cond.textContent = p.condition || 'Inspected';
+      const title = document.createElement('span');
+      title.className = 'faq-deal-title';
+      title.textContent = p.title || 'Item';
+      const foot = document.createElement('div');
+      foot.className = 'faq-deal-foot';
+      const price = document.createElement('span');
+      price.className = 'faq-deal-price';
+      price.textContent = '$' + Number(p.price || 0).toFixed(2);
+      const cta = document.createElement('span');
+      cta.className = 'faq-deal-cta';
+      cta.textContent = 'View deal →';
+      foot.append(price, cta);
+
+      body.append(cond, title, foot);
+      a.append(media, body);
+      li.appendChild(a);
+      grid.appendChild(li);
+    });
+    section.hidden = false;
+  }
+
   async function init() {
     bindTriggers();
     resolveCrossPageHashLinks();
@@ -145,6 +197,7 @@
     }
 
     renderFooterContact(store);
+    renderPopularDeals(products);
     if (window.AsaegSupport) {
       window.AsaegSupport.init(store.support || { enabled: true }, getClient, () => ({
         products,

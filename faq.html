@@ -41,10 +41,10 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preconnect" href="https://lupfoaoqditaxjyquwiu.supabase.co" crossorigin>
 
-  <link rel="stylesheet" href="assets/css/site.css?v=20261227g" onerror="if(!this.dataset.r){this.dataset.r='1';this.href='assets/css/site.css?v=20261227g&r='+Date.now();}">
+  <link rel="stylesheet" href="assets/css/site.css?v=20261227h" onerror="if(!this.dataset.r){this.dataset.r='1';this.href='assets/css/site.css?v=20261227h&r='+Date.now();}">
   <script src="assets/js/config.js?v=20261226a" defer></script>
   <script src="assets/js/support.js?v=20261227g" defer></script>
-  <script src="assets/js/faq.js?v=20261227g" defer></script>
+  <script src="assets/js/faq.js?v=20261227h" defer></script>
 
   <!-- Rich SEO Structured Data -->
   <script type="application/ld+json">
@@ -209,6 +209,7 @@
       <div class="faq-hero-actions">
         <button class="btn btn-primary" type="button" data-open-support="track">Track an order</button>
         <button class="btn btn-outline-light" type="button" data-open-support="chat">Ask support chat</button>
+        <a class="btn btn-outline-light" href="index.html#shop">Shop live deals</a>
       </div>
     </div>
   </section>
@@ -221,12 +222,36 @@
       <a href="#orders">Orders &amp; Payments</a>
       <a href="#conditions">Photos &amp; Grading</a>
       <a href="#marketplaces">Marketplaces &amp; Rewards</a>
-      <a href="#privacy">Privacy &amp; Terms</a>
+      <a href="#policies">Full Store Policies</a>
+      <a href="#faqDeals">Live Deals</a>
     </div>
   </nav>
 
   <!-- ===================== FAQ CONTENT ===================== -->
   <main class="wrap faq-main" id="faqMain">
+    <!-- Policy Guarantee Snapshot Cards -->
+    <section class="faq-policy-grid" aria-label="At-a-glance store promises">
+      <article class="faq-policy-card">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+        <h3>30-day free returns</h3>
+        <p>Ship eligible items back within 30 days on Direct, eBay, Amazon &amp; Walmart for a full refund.</p>
+      </article>
+      <article class="faq-policy-card">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/></svg>
+        <h3>We pay the return label</h3>
+        <p>Request a return via Help or your order page and we cover the prepaid return shipping label.</p>
+      </article>
+      <article class="faq-policy-card">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="13" height="10" rx="1.5"/><path d="M16 10h3l2 3v4h-5v-7Z"/><circle cx="7.5" cy="18" r="1.5"/><circle cx="17.5" cy="18" r="1.5"/></svg>
+        <h3>1–2 day tracked shipping</h3>
+        <p>Packed with care and tracked door to door. Look up live status anytime in Help &rarr; Track order.</p>
+      </article>
+      <article class="faq-policy-card">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        <h3>Protected guest checkout</h3>
+        <p>No forced account needed. Payments run exclusively through Stripe, PayPal, or official marketplaces.</p>
+      </article>
+    </section>
     <section class="faq-group" id="returns" aria-labelledby="faqReturnsTitle">
       <div class="faq-group-head">
         <p class="section-kicker">Same policy on every store</p>
@@ -346,6 +371,74 @@
       </div>
     </section>
 
+    <section class="faq-group" id="policies" aria-labelledby="faqPoliciesTitle">
+      <div class="faq-group-head">
+        <p class="section-kicker">Same policy on every store</p>
+        <h2 id="faqPoliciesTitle">Full store policies</h2>
+        <p>These buyer protections and policies apply equally across Direct Asaeg-o orders, eBay, Amazon, and Walmart.</p>
+      </div>
+      <div class="policy-list">
+        <details class="policy-item" id="policy-returns" open>
+          <summary>30-Day Return &amp; Refund Policy</summary>
+          <div class="policy-body">
+            <p>You have <strong>30 days from delivery</strong> to return an eligible item for a full refund on Direct, eBay, Amazon, and Walmart orders.</p>
+            <ul>
+              <li><strong>Ship it back to us:</strong> Items must be shipped back to qualify for a refund, in the same condition received with all included accessories or original packaging shown in the listing.</li>
+              <li><strong>We pay for the return label:</strong> Contact us through Help or your order marketplace to start a return. We cover the cost of the prepaid return shipping label back to us.</li>
+              <li><strong>Refund timing:</strong> Once delivered and inspected, your refund is issued to your original payment method within 2–5 business days.</li>
+            </ul>
+          </div>
+        </details>
+        <details class="policy-item" id="policy-shipping">
+          <summary>Shipping &amp; Delivery Policy</summary>
+          <div class="policy-body">
+            <p>Orders typically process within <strong>1–2 business days</strong> and ship with full tracking. Direct orders support Standard, Express, and free Local Pickup (where offered), with tracking updates sent to the email and phone number provided at checkout.</p>
+          </div>
+        </details>
+        <details class="policy-item" id="policy-damaged">
+          <summary>Damaged, Defective &amp; Not-as-Pictured Items</summary>
+          <div class="policy-body">
+            <p>If an item arrives damaged, defective, or different from the unedited listing photos, reach out within <strong>30 days of delivery</strong> with photos. We provide a prepaid return label at our expense and issue a full refund or replacement when stock allows.</p>
+          </div>
+        </details>
+        <details class="policy-item" id="policy-cancel">
+          <summary>Order Cancellation Policy</summary>
+          <div class="policy-body">
+            <p>Contact us right away before shipment and we will cancel for a full refund. If already in transit, use our 30-day free return policy once delivered—we pay for the label back.</p>
+          </div>
+        </details>
+        <details class="policy-item" id="policy-condition">
+          <summary>Condition &amp; Authenticity Guarantee</summary>
+          <div class="policy-body">
+            <p>Every item across Direct, eBay, Amazon, and Walmart is individually inspected, graded honestly (Grade A New, A− Open Box/Like New, B Good, C Fair), and photographed unedited with zero color filters or stock images.</p>
+          </div>
+        </details>
+        <details class="policy-item" id="policy-privacy">
+          <summary>Privacy &amp; Payment Security Policy</summary>
+          <div class="policy-body">
+            <p>Card and PayPal details are entered exclusively on encrypted Stripe, PayPal, or marketplace checkout pages and never touch our servers. Contact details are used solely to fulfill orders, send tracking or prepaid return labels, and respond to support requests—never sold to third parties.</p>
+          </div>
+        </details>
+        <details class="policy-item" id="policy-terms">
+          <summary>Terms of Sale &amp; Marketplace Disclosure</summary>
+          <div class="policy-body">
+            <p>Inventory and prices update live and remain subject to availability until payment completes. One-time Home Screen rewards (5% off) apply strictly to your first direct order inside the installed Home Screen app; 15% newsletter codes apply only to eligible partner storefronts. When purchasing through eBay, Amazon, or Walmart referral links, Asaeg-o may earn a small commission at zero extra cost to you.</p>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <section class="faq-group" id="faqDeals" aria-labelledby="faqDealsTitle" hidden>
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">Ready to ship today</p>
+          <h2 class="section" id="faqDealsTitle">Popular in-stock deals</h2>
+        </div>
+        <a class="btn btn-secondary" href="index.html#shop">Shop all items</a>
+      </div>
+      <ul class="faq-deals-grid" id="faqDealsGrid"></ul>
+    </section>
+
     <section class="faq-page-cta" aria-label="Need more help">
       <div>
         <h2>Still need a hand?</h2>
@@ -353,6 +446,7 @@
       </div>
       <div class="faq-page-cta-actions">
         <button class="btn btn-primary" type="button" data-open-support="chat">Open support chat</button>
+        <button class="btn btn-secondary" type="button" data-open-support="track">Track an order</button>
         <a class="btn btn-secondary" href="index.html#shop">Back to shop</a>
       </div>
     </section>

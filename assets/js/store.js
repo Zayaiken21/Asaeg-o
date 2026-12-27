@@ -1738,6 +1738,17 @@
           }
         }));
       }
+      document.querySelectorAll('[data-open-support]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mode = btn.getAttribute('data-open-support');
+          if (mode === 'track' && window.AsaegSupport && window.AsaegSupport.openTrack) {
+            window.AsaegSupport.openTrack();
+            return;
+          }
+          const fab = $('supportFab');
+          if (fab) fab.click();
+        });
+      });
       if (window.AsaegPromos) window.AsaegPromos.init(state.store, getClient);
       document.addEventListener('asaeg:promo-change', () => {
         if ($('productModal').open && state.detailItem) openProductDetail(state.detailItem);

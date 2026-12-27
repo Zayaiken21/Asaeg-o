@@ -3559,6 +3559,204 @@ dialog[open] { animation: modal-in 180ms var(--ease) both; }
   .faq-page-cta-actions .btn, .faq-hero-actions .btn { flex: 1 1 auto; }
 }
 
+/* Homepage Direct vs Partner Comparison Table */
+.compare-band {
+  margin-top: 34px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  box-shadow: var(--shadow-xs);
+}
+.compare-band-head {
+  padding: 18px 22px 12px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.compare-band-head h3 {
+  font-size: 15.5px;
+  color: var(--obsidian);
+}
+.compare-band-head span {
+  font-size: 12.5px;
+  color: var(--slate-500);
+}
+.compare-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 520px;
+  font-size: 13.5px;
+}
+.compare-table th,
+.compare-table td {
+  padding: 12px 18px;
+  text-align: left;
+  border-bottom: 1px solid #EEF2F6;
+  color: var(--slate-700);
+  vertical-align: middle;
+}
+.compare-table tbody tr:last-child td { border-bottom: 0; }
+.compare-table thead th {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--slate-500);
+  background: #F8FAFC;
+}
+.compare-table thead th.col-direct { color: var(--accent); }
+.compare-table tbody td:first-child { font-weight: 600; color: var(--obsidian); }
+.compare-check {
+  color: var(--ok);
+  font-weight: 700;
+}
+.compare-perk {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* FAQ Policy Snapshot Cards */
+.faq-policy-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.faq-policy-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 18px;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  box-shadow: var(--shadow-xs);
+}
+.faq-policy-card svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  margin-bottom: 2px;
+}
+.faq-policy-card h3 {
+  font-size: 14.5px;
+  color: var(--obsidian);
+}
+.faq-policy-card p {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--slate-600);
+}
+@media (max-width: 900px) {
+  .faq-policy-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .faq-policy-grid { grid-template-columns: 1fr; gap: 10px; }
+  .faq-policy-card { padding: 15px 16px; }
+}
+
+/* FAQ Live Deals Conversion Shelf */
+.faq-deals-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.faq-deal-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  text-decoration: none;
+  color: inherit;
+  transition: transform 180ms var(--ease), box-shadow 180ms var(--ease), border-color 180ms var(--ease);
+}
+.faq-deal-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+  border-color: var(--line-strong);
+}
+.faq-deal-media {
+  aspect-ratio: 4 / 3;
+  background: #F8FAFC;
+  border-bottom: 1px solid #EEF2F6;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  overflow: hidden;
+}
+.faq-deal-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.faq-deal-body {
+  padding: 13px 14px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+}
+.faq-deal-cond {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--slate-500);
+}
+.faq-deal-title {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--obsidian);
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.faq-deal-foot {
+  margin-top: auto;
+  padding-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.faq-deal-price {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--obsidian);
+}
+.faq-deal-cta {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent);
+}
+@media (max-width: 960px) {
+  .faq-deals-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+}
+@media (max-width: 480px) {
+  .faq-deals-grid { grid-template-columns: 1fr; }
+}
+
 /* 21 Reduced Motion */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
