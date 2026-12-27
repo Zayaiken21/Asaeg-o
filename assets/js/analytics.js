@@ -113,7 +113,8 @@
     var observer = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
         var el = entry.target;
-        if (entry.isIntersecting) {
+        var visible = entry.isIntersecting && (entry.intersectionRatio >= 0.12 || entry.boundingClientRect.height > window.innerHeight * 0.75);
+        if (visible) {
           if (!sectionStart.has(el)) sectionStart.set(el, Date.now());
         } else if (sectionStart.has(el)) {
           var seconds = (Date.now() - sectionStart.get(el)) / 1000;
@@ -121,7 +122,7 @@
           if (seconds >= 1) push('section', sectionName(el), seconds);
         }
       });
-    }, { threshold: 0.5 });
+    }, { threshold: [0, 0.12, 0.3] });
     document.querySelectorAll('main section').forEach(function (el) { observer.observe(el); });
   }
 

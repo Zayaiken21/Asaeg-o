@@ -644,13 +644,21 @@
     }
   }
 
-  function pausePopupTimer() {
-    if (popupPaused) return;
+  var popupHoldForever = false;
+
+  function pausePopupTimer(holdForever) {
+    if (holdForever) popupHoldForever = true;
     popupPaused = true;
-    var label = popupEl && popupEl.querySelector('.pp-timer-text');
-    if (label) label.textContent = 'Paused';
     var bar = popupEl && popupEl.querySelector('.pp-progress-fill');
     if (bar) bar.classList.add('is-paused');
+  }
+
+  function resumePopupTimer() {
+    if (popupHoldForever) return;
+    popupPaused = false;
+    popupLastTick = 0;
+    var bar = popupEl && popupEl.querySelector('.pp-progress-fill');
+    if (bar) bar.classList.remove('is-paused');
   }
 
   function tickPopupTimer(ts) {
@@ -730,7 +738,7 @@
       var installBtn = make('button', 'btn btn-secondary pp-install-action', 'Add icon');
       installBtn.type = 'button';
       installBtn.addEventListener('click', function () {
-        pausePopupTimer();
+        pausePopupTimer(true);
         closePopup(true);
         triggerInstall();
       });
@@ -777,7 +785,7 @@
 
         form.addEventListener('submit', async function (e) {
           e.preventDefault();
-          pausePopupTimer();
+          pausePopupTimer(true);
           go.disabled = true;
           go.textContent = 'Saving...';
           status.textContent = '';
@@ -798,9 +806,13 @@
 
     wrap.append(progress, head, body);
 
-    ['pointerenter', 'focusin', 'touchstart', 'pointerdown', 'keydown'].forEach(function (evt) {
-      wrap.addEventListener(evt, pausePopupTimer, { passive: true });
+    wrap.addEventListener('pointerenter', function () { pausePopupTimer(false); }, { passive: true });
+    wrap.addEventListener('pointerleave', resumePopupTimer, { passive: true });
+    wrap.addEventListener('focusin', function () { pausePopupTimer(false); }, { passive: true });
+    wrap.addEventListener('focusout', function (e) {
+      if (!wrap.contains(e.relatedTarget)) resumePopupTimer();
     });
+    wrap.addEventListener('input', function () { pausePopupTimer(true); }, { passive: true });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && popupOpen) closePopup(true);
     });

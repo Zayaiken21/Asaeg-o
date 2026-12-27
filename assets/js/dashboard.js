@@ -94,9 +94,28 @@
     return !$('adminView').classList.contains('hidden');
   }
 
+  var currentUserId = null;
+  var currentAdminProfile = { role: 'admin', displayName: '' };
+
   async function isAdmin(user) {
-    var res = await sb.from('admins').select('user_id').eq('user_id', user.id).maybeSingle();
-    return !res.error && Boolean(res.data);
+    var res = await sb.from('admins').select('*').eq('user_id', user.id).maybeSingle();
+    if (!res.error && res.data) {
+      currentUserId = user.id;
+      currentAdminProfile = {
+        role: String(res.data.role || 'admin').toLowerCase(),
+        displayName: String(res.data.display_name || '').trim()
+      };
+      var roleTag = document.querySelector('.sb-brand span');
+      if (roleTag) roleTag.textContent = currentAdminProfile.role === 'ceo' ? 'CEO' : 'Admin';
+      if ($('liveAgentName')) {
+        var saved = '';
+        try { saved = localStorage.getItem('asaeg_agent_name') || ''; } catch (_) {}
+        var fallback = currentAdminProfile.displayName || (currentAdminProfile.role === 'ceo' ? 'CEO' : 'Asaeg-o Team');
+        $('liveAgentName').value = saved || fallback;
+      }
+      return true;
+    }
+    return false;
   }
 
   async function enterIfAdmin() {
@@ -106,7 +125,7 @@
       var session = (await sb.auth.getSession()).data.session;
       if (session && await isAdmin(session.user)) {
         show('admin');
-        await Promise.all([loadSettings(), loadMessages(), loadRows(), loadVisitors()]);
+        await Promise.all([loadSettings(), loadMessages(), loadLiveChats(), loadRows(), loadVisitors()]);
         if (window.AsaegStudioBuilder && !window.__studioReady) {
           window.__studioReady = true;
           window.AsaegStudioBuilder.init({
@@ -169,7 +188,7 @@
   $('refreshAllBtn').addEventListener('click', async function () {
     $('refreshAllBtn').disabled = true;
     $('refreshAllBtn').textContent = 'Refreshing...';
-    await Promise.all([loadSettings(), loadMessages(), loadRows(), loadVisitors()]);
+    await Promise.all([loadSettings(), loadMessages(), loadLiveChats(), loadRows(), loadVisitors()]);
     $('refreshAllBtn').disabled = false;
     $('refreshAllBtn').textContent = 'Refresh data';
   });
@@ -1536,6 +1555,346 @@
       rows.slice(0, 25).map(function (r) {
         return [formatNY(r.created_at), KIND_LABELS[r.kind] || r.kind, r.name, r.seconds == null ? '—' : r.seconds, SOURCE_LABELS[r.source] || r.source || 'Direct'];
       }), [3]);
+
+    // Live active counter (events within last 10 minutes)
+    var tenMinAgo = Date.now() - 10 * 60 * 1000;
+    var activeEvents = rows.filter(function (r) { return new Date(r.created_at).getTime() >= tenMinAgo; });
+    var liveNowEl = $('liveNowText');
+    if (liveNowEl) {
+      var activeViews = activeEvents.filter(function (r) { return r.kind === 'view'; }).length;
+      liveNowEl.textContent = (activeViews || (activeEvents.length ? 1 : 0)) + ' active now';
+    }
+
+    renderSectionHeat(secTotals);
+    renderActivityHeatmap(rows);
+  }
+
+  function renderSectionHeat(secTotals) {
+    var host = $('sectionHeat');
+    if (!host) return;
+    host.replaceChildren();
+    var entries = Object.keys(secTotals).map(function (name) {
+      return { name: name, seconds: secTotals[name].seconds };
+    }).sort(function (a, b) { return b.seconds - a.seconds; });
+
+    if (!entries.length) {
+      var empty = document.createElement('p');
+      empty.className = 'hint';
+      empty.textContent = 'Section reading heat appears automatically as shoppers scroll your storefront.';
+      host.appendChild(empty);
+      return;
+    }
+
+    var totalAll = entries.reduce(function (s, e) { return s + e.seconds; }, 0) || 1;
+    var maxSec = entries[0].seconds || 1;
+    var labels = {
+      top: 'Hero', featured: 'Featured', shop: 'Shop Catalog', marketplaces: 'Marketplaces',
+      how: 'How It Works', conditions: 'Condition Guide', 'faq-summary': 'FAQ & Policies',
+      newsletter: 'Rewards & Email', returns: 'FAQ Returns', shipping: 'FAQ Shipping',
+      orders: 'FAQ Orders', policies: 'Full Policies', faqDeals: 'FAQ Deals'
+    };
+
+    entries.slice(0, 7).forEach(function (e) {
+      var row = document.createElement('div');
+      row.className = 'heat-row';
+      var lbl = document.createElement('span');
+      lbl.className = 'heat-name';
+      lbl.textContent = labels[e.name] || e.name;
+      var track = document.createElement('div');
+      track.className = 'heat-track';
+      var fill = document.createElement('div');
+      fill.className = 'heat-fill';
+      fill.style.width = Math.max(4, Math.round((e.seconds / maxSec) * 100)) + '%';
+      track.appendChild(fill);
+      var val = document.createElement('span');
+      val.className = 'heat-val';
+      val.textContent = durationText(e.seconds) + ' · ' + Math.round((e.seconds / totalAll) * 100) + '%';
+      row.append(lbl, track, val);
+      host.appendChild(row);
+    });
+  }
+
+  function renderActivityHeatmap(rows) {
+    var host = $('activityHeatmap');
+    if (!host) return;
+    host.replaceChildren();
+    var dayOrder = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    var counts = [];
+    for (var d = 0; d < 7; d++) counts.push(new Array(24).fill(0));
+    var fmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', hour12: false });
+    rows.forEach(function (r) {
+      var dt = new Date(r.created_at);
+      if (isNaN(dt)) return;
+      var parts = fmt.formatToParts(dt);
+      var wd = '';
+      var hr = 0;
+      parts.forEach(function (p) {
+        if (p.type === 'weekday') wd = p.value;
+        if (p.type === 'hour') hr = parseInt(p.value, 10) % 24;
+      });
+      var di = dayOrder.indexOf(wd);
+      if (di >= 0 && hr >= 0 && hr < 24) counts[di][hr] += 1;
+    });
+
+    var max = 0;
+    for (var r = 0; r < 7; r++) {
+      for (var c = 0; c < 24; c++) {
+        if (counts[r][c] > max) max = counts[r][c];
+      }
+    }
+
+    var grid = document.createElement('div');
+    grid.className = 'hm-grid';
+    grid.appendChild(document.createElement('span'));
+    for (var h = 0; h < 24; h++) {
+      var hl = document.createElement('span');
+      hl.className = 'hm-hr-lbl';
+      hl.textContent = (h % 3 === 0) ? (h === 0 ? '12a' : (h < 12 ? h + 'a' : (h === 12 ? '12p' : (h - 12) + 'p'))) : '';
+      grid.appendChild(hl);
+    }
+
+    dayOrder.forEach(function (dayName, di) {
+      var dl = document.createElement('span');
+      dl.className = 'hm-day-lbl';
+      dl.textContent = dayName;
+      grid.appendChild(dl);
+      for (var hr = 0; hr < 24; hr++) {
+        var val = counts[di][hr];
+        var cellEl = document.createElement('div');
+        var lvl = '';
+        if (val > 0 && max > 0) {
+          var ratio = val / max;
+          lvl = ratio > 0.72 ? ' l4' : (ratio > 0.45 ? ' l3' : (ratio > 0.2 ? ' l2' : ' l1'));
+        }
+        cellEl.className = 'hm-cell' + lvl;
+        cellEl.title = dayName + ' ' + (hr === 0 ? '12am' : (hr < 12 ? hr + 'am' : (hr === 12 ? '12pm' : (hr - 12) + 'pm'))) + ' ET: ' + val + ' events';
+        grid.appendChild(cellEl);
+      }
+    });
+    host.appendChild(grid);
+  }
+
+  /* ---------- Live Two-Way Shopper Chat Console (CEO / Admin Replies) ---------- */
+  var liveSessions = [];
+  var activeLiveId = null;
+  var lastLiveMsgKey = '';
+
+  function updateLiveBadges() {
+    var waitingCount = liveSessions.filter(function (s) { return s.status === 'waiting'; }).length;
+    var navBadge = $('inboxNavBadge');
+    if (navBadge) {
+      navBadge.hidden = waitingCount === 0;
+      navBadge.textContent = String(waitingCount);
+    }
+    var topPing = $('liveChatPingTop');
+    if (topPing) {
+      topPing.hidden = waitingCount === 0;
+      topPing.textContent = waitingCount + (waitingCount === 1 ? ' live chat waiting' : ' live chats waiting');
+    }
+  }
+
+  function updateActiveChatHeader(active) {
+    var head = $('liveActiveHead');
+    if (!head) return;
+    if (!active) { head.hidden = true; return; }
+    head.hidden = false;
+    if ($('liveActiveName')) $('liveActiveName').textContent = active.visitor_name || 'Visitor';
+    if ($('liveActiveEmail')) $('liveActiveEmail').textContent = active.visitor_email || '';
+    var mail = $('liveActiveMail');
+    if (mail) {
+      mail.hidden = !active.visitor_email;
+      mail.href = 'mailto:' + encodeURIComponent(active.visitor_email || '') + '?subject=' + encodeURIComponent('Re: Your Asaeg-o live chat');
+    }
+    var pg = $('liveActivePage');
+    if (pg) {
+      var raw = String(active.page_url || '').trim();
+      var ok = /^https?:\/\//i.test(raw);
+      pg.hidden = !ok;
+      if (ok) pg.href = raw;
+    }
+  }
+
+  async function loadLiveChats() {
+    var listEl = $('liveSessionList');
+    if (!listEl) return;
+    try {
+      var res = await sb.from('live_chat_sessions')
+        .select('*')
+        .order('updated_at', { ascending: false })
+        .limit(40);
+      if (res.error) {
+        var hint = $('liveChatHint');
+        if (hint) hint.textContent = 'Run Supabase Section 9 SQL to activate real-time two-way shopper chat replies.';
+        listEl.replaceChildren();
+        updateLiveBadges();
+        return;
+      }
+      liveSessions = res.data || [];
+      updateLiveBadges();
+      if (!liveSessions.length) activeLiveId = null;
+      else if (!activeLiveId || !liveSessions.some(function (s) { return s.id === activeLiveId; })) {
+        activeLiveId = liveSessions[0].id;
+      }
+      renderLiveSessionList();
+      if (activeLiveId) await loadLiveMessages(activeLiveId, false);
+      else updateActiveChatHeader(null);
+    } catch (_) {}
+  }
+
+  function renderLiveSessionList() {
+    var listEl = $('liveSessionList');
+    if (!listEl) return;
+    listEl.replaceChildren();
+    var quickBtns = document.querySelectorAll('.live-quick-btn');
+    if (!liveSessions.length) {
+      var liE = document.createElement('li');
+      liE.className = 'hint';
+      liE.style.padding = '12px 6px';
+      liE.textContent = 'No live chat requests yet. Waiting shoppers appear here immediately.';
+      listEl.appendChild(liE);
+      if ($('liveReplyInput')) $('liveReplyInput').disabled = true;
+      if ($('liveReplySend')) $('liveReplySend').disabled = true;
+      if ($('liveChatCloseBtn')) $('liveChatCloseBtn').hidden = true;
+      quickBtns.forEach(function (b) { b.disabled = true; });
+      updateActiveChatHeader(null);
+      return;
+    }
+
+    liveSessions.forEach(function (s) {
+      var li = document.createElement('li');
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'live-item';
+      btn.setAttribute('aria-pressed', String(s.id === activeLiveId));
+
+      var top = document.createElement('div');
+      top.className = 'live-item-top';
+      var nameSpan = document.createElement('span');
+      nameSpan.textContent = s.visitor_name || 'Visitor';
+      var badge = document.createElement('span');
+      badge.className = 'live-badge ' + (s.status || 'waiting');
+      badge.textContent = s.status === 'active' ? 'Joined' : (s.status === 'closed' ? 'Closed' : 'Waiting');
+      top.append(nameSpan, badge);
+
+      var sub = document.createElement('span');
+      sub.className = 'hint';
+      sub.style.fontSize = '11px';
+      sub.textContent = s.visitor_email || '';
+
+      btn.append(top, sub);
+      btn.addEventListener('click', function () {
+        activeLiveId = s.id;
+        lastLiveMsgKey = '';
+        renderLiveSessionList();
+        loadLiveMessages(s.id, true);
+      });
+      li.appendChild(btn);
+      listEl.appendChild(li);
+    });
+  }
+
+  async function loadLiveMessages(sessionId, forceRender) {
+    var box = $('liveMessages');
+    if (!box) return;
+    var active = liveSessions.find(function (s) { return s.id === sessionId; });
+    if ($('liveReplyInput')) $('liveReplyInput').disabled = !active;
+    if ($('liveReplySend')) $('liveReplySend').disabled = !active;
+    if ($('liveChatCloseBtn')) $('liveChatCloseBtn').hidden = !active || active.status === 'closed';
+    document.querySelectorAll('.live-quick-btn').forEach(function (b) { b.disabled = !active; });
+    updateActiveChatHeader(active);
+
+    var res = await sb.from('live_chat_messages')
+      .select('*')
+      .eq('session_id', sessionId)
+      .order('created_at', { ascending: false })
+      .limit(100);
+    if (res.error) return;
+
+    var msgs = (res.data || []).slice().reverse();
+    var msgKey = sessionId + ':' + msgs.length + ':' + (msgs.length ? msgs[msgs.length - 1].id : '');
+    if (!forceRender && msgKey === lastLiveMsgKey) return;
+    lastLiveMsgKey = msgKey;
+
+    var wasNearBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 60;
+    box.replaceChildren();
+    if (!msgs.length) {
+      var p = document.createElement('p');
+      p.className = 'hint';
+      p.style.margin = 'auto';
+      p.textContent = 'No messages yet.';
+      box.appendChild(p);
+      return;
+    }
+    msgs.forEach(function (m) {
+      var b = document.createElement('div');
+      b.className = 'lm-bubble ' + (m.sender === 'admin' ? 'admin' : 'visitor');
+      var meta = document.createElement('span');
+      meta.className = 'lm-meta';
+      meta.textContent = (m.sender_name || (m.sender === 'admin' ? 'Agent' : 'Shopper')) + ' · ' + formatNY(m.created_at);
+      var txt = document.createElement('div');
+      txt.textContent = m.body || '';
+      b.append(meta, txt);
+      box.appendChild(b);
+    });
+    if (forceRender || wasNearBottom) box.scrollTop = box.scrollHeight;
+  }
+
+  if ($('liveAgentName')) {
+    try { $('liveAgentName').value = localStorage.getItem('asaeg_agent_name') || 'CEO'; } catch (_) {}
+    $('liveAgentName').addEventListener('input', function () {
+      try { localStorage.setItem('asaeg_agent_name', $('liveAgentName').value); } catch (_) {}
+    });
+  }
+  document.querySelectorAll('.live-quick-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var inp = $('liveReplyInput');
+      if (!inp || inp.disabled) return;
+      inp.value = btn.dataset.quickReply || '';
+      inp.focus();
+    });
+  });
+  if ($('liveChatRefresh')) $('liveChatRefresh').addEventListener('click', loadLiveChats);
+  if ($('liveChatCloseBtn')) {
+    $('liveChatCloseBtn').addEventListener('click', async function () {
+      if (!activeLiveId) return;
+      var uRes = await sb.from('live_chat_sessions').update({ status: 'closed', updated_at: new Date().toISOString() }).eq('id', activeLiveId);
+      if (uRes.error) setMsg('liveChatMsg', 'Could not close chat: ' + uRes.error.message, 'err');
+      else setMsg('liveChatMsg', 'Chat marked closed.', 'ok');
+      await loadLiveChats();
+    });
+  }
+  if ($('liveReplyForm')) {
+    $('liveReplyForm').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      if (!activeLiveId) return;
+      var input = $('liveReplyInput');
+      var body = (input.value || '').trim();
+      if (!body) return;
+      var defaultLabel = currentAdminProfile.displayName || (currentAdminProfile.role === 'ceo' ? 'CEO' : 'Asaeg-o Team');
+      var senderName = (($('liveAgentName') && $('liveAgentName').value) || defaultLabel).trim().slice(0, 40);
+      var sendBtn = $('liveReplySend');
+      sendBtn.disabled = true;
+      setMsg('liveChatMsg', '', '');
+      var ins = await sb.from('live_chat_messages').insert({
+        session_id: activeLiveId,
+        sender: 'admin',
+        sender_name: senderName,
+        body: body
+      });
+      if (!ins.error) {
+        input.value = '';
+        var patch = { status: 'active', updated_at: new Date().toISOString() };
+        if (currentUserId) patch.assigned_admin_id = currentUserId;
+        await sb.from('live_chat_sessions').update(patch).eq('id', activeLiveId);
+        lastLiveMsgKey = '';
+        setMsg('liveChatMsg', 'Reply sent live.', 'ok');
+        await loadLiveChats();
+        input.focus();
+      } else {
+        setMsg('liveChatMsg', 'Live reply failed: ' + ins.error.message, 'err');
+      }
+      sendBtn.disabled = false;
+    });
   }
 
   /* ---------- Start-up ---------- */
@@ -1554,6 +1913,10 @@
   });
   $('customDay').addEventListener('change', loadVisitors);
   $('analyticsRefresh').addEventListener('click', loadVisitors);
+
+  setInterval(function () {
+    if (isAdminView()) loadLiveChats();
+  }, 6000);
 
   setInterval(function () {
     if (isAdminView()) {

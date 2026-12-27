@@ -186,7 +186,22 @@
   let settings = DEFAULTS;
   let getClientFn = null;
   let getContextFn = null;
-  let session = { started: false, name: '', email: '', messages: [], agentQueued: false, queuePos: null };
+  let session = {
+    started: false, name: '', email: '', messages: [],
+    agentQueued: false, queuePos: null,
+    liveToken: '', liveStatus: '', agentName: '', seenLiveIds: []
+  };
+  let livePollTimer = null;
+
+  function makeToken() {
+    try {
+      const arr = new Uint8Array(16);
+      crypto.getRandomValues(arr);
+      return Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('');
+    } catch {
+      return 't' + Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+    }
+  }
 
   function loadSession() {
     try {
@@ -194,7 +209,12 @@
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && parsed.started && parsed.name) {
-          session = Object.assign(session, parsed);
+          session = Object.assign({
+            started: false, name: '', email: '', messages: [],
+            agentQueued: false, queuePos: null,
+            liveToken: '', liveStatus: '', agentName: '', seenLiveIds: []
+          }, parsed);
+          if (!Array.isArray(session.seenLiveIds)) session.seenLiveIds = [];
         }
       }
     } catch {}
@@ -421,13 +441,85 @@
     return m ? m[1].toUpperCase() : '';
   }
 
-  /* 5. Agent Handoff + Queue Status */
+  /* 5. Agent Handoff, Honest Waiting Status & Live Two-Way Polling */
+  function updateHeaderStatus(text, isJoined) {
+    const el = $('supportHours');
+    const dot = document.querySelector('.support-dot');
+    if (el && text) el.textContent = text;
+    if (dot) {
+      dot.classList.toggle('is-waiting', !isJoined && session.agentQueued && session.liveStatus !== 'active');
+      dot.classList.toggle('is-joined', Boolean(isJoined));
+    }
+  }
+
+  function stopLivePolling() {
+    if (livePollTimer) {
+      clearInterval(livePollTimer);
+      livePollTimer = null;
+    }
+  }
+
+  async function pollLiveChat() {
+    if (!session.liveToken || !getClientFn) return;
+    try {
+      const c = await getClientFn();
+      if (!c) return;
+      const res = await c.rpc('get_live_chat_messages', { p_session_token: session.liveToken });
+      if (res.error || !Array.isArray(res.data) || !res.data.length) return;
+
+      let changed = false;
+      const latest = res.data[res.data.length - 1];
+      const nextStatus = latest.session_status || session.liveStatus;
+      const nextPos = Number(latest.queue_position) || 0;
+
+      res.data.forEach((m) => {
+        if (session.seenLiveIds.includes(m.id)) return;
+        session.seenLiveIds.push(m.id);
+        if (m.sender === 'admin') {
+          const senderLabel = m.sender_name || 'Asaeg-o Team';
+          session.agentName = senderLabel;
+          session.liveStatus = 'active';
+          updateHeaderStatus(senderLabel + ' joined live chat', true);
+          appendAgentMessage(senderLabel, m.body);
+          if (panel && panel.hidden && fab) fab.classList.add('has-reply');
+          changed = true;
+        } else if (m.sender === 'system') {
+          session.messages.push({ role: 'system', text: m.body });
+          const box = $('chatMessages');
+          if (box) { box.appendChild(buildMessageEl({ role: 'system', text: m.body })); scrollChatBottom(); }
+          changed = true;
+        }
+      });
+
+      if (nextStatus === 'active') {
+        session.liveStatus = 'active';
+        updateHeaderStatus((session.agentName || 'Agent') + ' joined live chat', true);
+      } else if (nextStatus === 'waiting') {
+        session.liveStatus = 'waiting';
+        if (nextPos > 0) session.queuePos = nextPos;
+        updateHeaderStatus('Waiting for agent' + (nextPos ? ' · #' + nextPos + ' in line' : ''), false);
+      } else if (nextStatus === 'closed') {
+        session.liveStatus = 'closed';
+        updateHeaderStatus('Chat closed · Message anytime to reopen', false);
+        stopLivePolling();
+      }
+      if (changed) saveSession();
+    } catch {}
+  }
+
+  function startLivePolling() {
+    if (!session.liveToken || livePollTimer) return;
+    pollLiveChat();
+    livePollTimer = setInterval(pollLiveChat, 4000);
+  }
+
   async function escalateToAgent(triggerText) {
     if (session.agentQueued) {
-      appendBotMessage({
-        text: 'You are already in queue for the next available team member' + (session.queuePos ? ' (position #' + session.queuePos + ')' : '') + '. Add any extra details here or check your email at ' + session.email + '.',
-        noFeedback: true
-      });
+      const statusLine = session.liveStatus === 'active'
+        ? 'An agent is in this chat—just type your message below and it will be delivered live.'
+        : 'You are waiting for the next available team member' + (session.queuePos ? ' (#' + session.queuePos + ' in line)' : '') + '. You can type extra details below while you wait, or check ' + session.email + ' for email follow-up.';
+      appendBotMessage({ text: statusLine, noFeedback: true });
+      startLivePolling();
       return;
     }
 
@@ -436,13 +528,36 @@
       .slice(-4)
       .map((m) => m.text)
       .join(' | ');
-    const summary = '[LIVE_AGENT] ' + (triggerText || transcript || 'Requested live agent support').slice(0, 720);
+    const firstMsg = (triggerText || transcript || 'Requested live agent support').slice(0, 720);
+    const summary = '[LIVE_AGENT] ' + firstMsg;
 
     let queuePos = null;
     let saved = false;
+    let liveReady = false;
+    const token = session.liveToken || makeToken();
+
     try {
       const c = getClientFn ? await getClientFn() : null;
       if (c) {
+        // 1. Start two-way live chat session if Section 9 SQL is active
+        try {
+          const liveRes = await c.rpc('start_live_chat', {
+            p_session_token: token,
+            p_name: (session.name || 'Store Visitor').slice(0, 120),
+            p_email: (session.email || 'unknown@example.com').slice(0, 200),
+            p_first_message: firstMsg,
+            p_page_url: String(location.href || '').slice(0, 500)
+          });
+          if (!liveRes.error && Array.isArray(liveRes.data) && liveRes.data[0]) {
+            liveReady = true;
+            saved = true;
+            queuePos = Number(liveRes.data[0].queue_position) || 1;
+            session.liveToken = token;
+            session.liveStatus = liveRes.data[0].status || 'waiting';
+          }
+        } catch {}
+
+        // 2. Also record in support_messages so Inbox alerts & email copy backup work
         const ins = await c.from('support_messages').insert({
           name: (session.name || 'Store Visitor').slice(0, 120),
           email: (session.email || 'unknown@example.com').slice(0, 200),
@@ -452,9 +567,11 @@
         });
         if (!ins.error) {
           saved = true;
-          const qRes = await c.rpc('get_agent_queue_position', { p_created_at: new Date().toISOString() });
-          if (!qRes.error && Number.isFinite(Number(qRes.data))) {
-            queuePos = Math.max(1, Number(qRes.data));
+          if (!queuePos) {
+            const qRes = await c.rpc('get_agent_queue_position', { p_created_at: new Date().toISOString() });
+            if (!qRes.error && Number.isFinite(Number(qRes.data))) {
+              queuePos = Math.max(1, Number(qRes.data));
+            }
           }
         }
       }
@@ -464,17 +581,24 @@
     session.queuePos = queuePos;
     saveSession();
 
+    if (liveReady) {
+      updateHeaderStatus('Waiting for agent' + (queuePos ? ' · #' + queuePos + ' in line' : ''), false);
+      startLivePolling();
+    } else if (saved) {
+      updateHeaderStatus('Waiting for team reply', false);
+    }
+
     const qCard = {
-      title: saved ? 'Connected to live-agent queue' : 'Ready to email our team',
+      title: saved ? 'Waiting for the next available agent' : 'Unable to reach live queue',
       body: saved
         ? (queuePos
-            ? 'You are #' + queuePos + ' in line for the next available agent. We sent your chat summary to our team and will reply to ' + session.email + ' right away.'
-            : 'Your request is in queue for the next available team member. We saved your chat summary and will reply to ' + session.email + '.')
-        : 'Please reach us via the Contact tab (Email or Call) so our team can assist you immediately.'
+            ? 'You are #' + queuePos + ' in line—not connected to a live person yet. Keep this window open for an agent reply right here, or we’ll email ' + session.email + '.'
+            : 'Your request is waiting in line for the next available agent. Keep this chat open for a reply here, or we’ll email ' + session.email + '.')
+        : 'Please use the Contact tab (Email or Call) so our team can assist you right away.'
     };
 
     appendBotMessage({
-      text: saved ? 'Got it—I’ve transferred your request to our support team.' : 'I couldn’t reach the queue right now, so please tap Contact to email or call us directly.',
+      text: saved ? 'You’re in line for a team member. Feel free to add your order number or any extra details below while you wait.' : 'I couldn’t reach the queue right now—please tap Contact to email or call us directly.',
       queueCard: qCard,
       noFeedback: true
     });
@@ -515,6 +639,11 @@
     if (msg.role === 'user') {
       const el = make('div', 'chat-msg user');
       el.appendChild(make('p', '', msg.text));
+      return el;
+    }
+    if (msg.role === 'agent') {
+      const el = make('div', 'chat-msg agent');
+      el.append(make('span', 'chat-agent-label', msg.senderName || 'Asaeg-o Agent'), make('p', '', msg.text));
       return el;
     }
     if (msg.role === 'system') {
@@ -626,6 +755,17 @@
     }
   }
 
+  function appendAgentMessage(senderName, text) {
+    const entry = { role: 'agent', senderName: senderName || 'Asaeg-o Team', text };
+    session.messages.push(entry);
+    saveSession();
+    const box = $('chatMessages');
+    if (box) {
+      box.appendChild(buildMessageEl(entry));
+      scrollChatBottom();
+    }
+  }
+
   function renderFullThread() {
     const box = $('chatMessages');
     if (!box) return;
@@ -640,6 +780,23 @@
     if (!text) return;
 
     appendUserMessage(text);
+
+    // 0. If live chat session is waiting, active, or closed (reopens cleanly), forward message live
+    if (session.liveToken && (session.liveStatus === 'waiting' || session.liveStatus === 'active' || session.liveStatus === 'closed')) {
+      try {
+        const c = getClientFn ? await getClientFn() : null;
+        if (c) {
+          const sent = await c.rpc('send_live_chat_message', { p_session_token: session.liveToken, p_body: text });
+          if (!sent.error && sent.data === true && session.liveStatus === 'closed') {
+            session.liveStatus = 'waiting';
+            saveSession();
+            updateHeaderStatus('Waiting for agent', false);
+          }
+          startLivePolling();
+        }
+      } catch {}
+      if (session.liveStatus === 'active') return;
+    }
 
     // 1. Direct live-agent request
     if (wantsLiveAgent(text)) {
@@ -731,7 +888,11 @@
       email: String(email || '').trim().slice(0, 200),
       messages: [],
       agentQueued: false,
-      queuePos: null
+      queuePos: null,
+      liveToken: '',
+      liveStatus: '',
+      agentName: '',
+      seenLiveIds: []
     };
     saveSession();
     showActiveChatView();
@@ -756,6 +917,7 @@
     panel.hidden = !open;
     fab.setAttribute('aria-expanded', String(open));
     if (open) {
+      fab.classList.remove('has-reply');
       if (session.started) scrollChatBottom();
       const first = panel.querySelector('.support-pane:not([hidden]) input, .support-pane:not([hidden]) button');
       if (first) setTimeout(() => first.focus(), 50);
@@ -780,8 +942,15 @@
     const resetBtn = $('supportReset');
     if (resetBtn) {
       resetBtn.addEventListener('click', () => {
-        session = { started: false, name: '', email: '', messages: [], agentQueued: false, queuePos: null };
+        stopLivePolling();
+        session = {
+          started: false, name: '', email: '', messages: [],
+          agentQueued: false, queuePos: null,
+          liveToken: '', liveStatus: '', agentName: '', seenLiveIds: []
+        };
         saveSession();
+        if (fab) fab.classList.remove('has-reply');
+        updateHeaderStatus(settings.hours || 'Instant help · Live agent handoff', false);
         showIntakeView();
       });
     }
@@ -882,8 +1051,20 @@
 
     buildChannels(settings);
     loadSession();
-    if (session.started) showActiveChatView();
-    else showIntakeView();
+    if (session.started) {
+      showActiveChatView();
+      if (session.liveToken && (session.liveStatus === 'waiting' || session.liveStatus === 'active')) {
+        updateHeaderStatus(
+          session.liveStatus === 'active'
+            ? ((session.agentName || 'Agent') + ' joined live chat')
+            : ('Waiting for agent' + (session.queuePos ? ' · #' + session.queuePos + ' in line' : '')),
+          session.liveStatus === 'active'
+        );
+        startLivePolling();
+      }
+    } else {
+      showIntakeView();
+    }
 
     if (!root.dataset.bound) {
       root.dataset.bound = '1';

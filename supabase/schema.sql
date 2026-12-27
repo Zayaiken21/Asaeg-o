@@ -335,3 +335,230 @@ as $$
 $$;
 grant execute on function public.get_agent_queue_position(timestamptz) to anon, authenticated;
 
+-- ---------- 9. Live two-way support chat (shopper <-> CEO / admins) ----------
+-- Direct table access is admins-only. Shoppers can ONLY read or append to their
+-- own session by supplying its secret random session_token via RPCs below.
+create table if not exists public.live_chat_sessions (
+  id uuid primary key default gen_random_uuid(),
+  session_token text unique not null check (char_length(session_token) between 16 and 128),
+  visitor_name text not null check (char_length(visitor_name) between 1 and 120),
+  visitor_email text not null check (char_length(visitor_email) between 3 and 200),
+  status text not null default 'waiting' check (status in ('waiting', 'active', 'closed')),
+  page_url text check (page_url is null or char_length(page_url) <= 500),
+  assigned_admin_id uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.live_chat_sessions enable row level security;
+
+create index if not exists live_chat_sessions_status_idx on public.live_chat_sessions (status, updated_at desc);
+
+drop policy if exists "admins manage live chat sessions" on public.live_chat_sessions;
+create policy "admins manage live chat sessions"
+  on public.live_chat_sessions for all
+  to authenticated
+  using (exists (select 1 from public.admins a where a.user_id = auth.uid()))
+  with check (exists (select 1 from public.admins a where a.user_id = auth.uid()));
+
+create table if not exists public.live_chat_messages (
+  id uuid primary key default gen_random_uuid(),
+  session_id uuid not null references public.live_chat_sessions(id) on delete cascade,
+  sender text not null check (sender in ('visitor', 'admin', 'system')),
+  sender_name text not null default 'Support',
+  body text not null check (char_length(body) between 1 and 1000),
+  created_at timestamptz not null default now()
+);
+alter table public.live_chat_messages enable row level security;
+
+create index if not exists live_chat_messages_session_idx on public.live_chat_messages (session_id, created_at asc);
+
+drop policy if exists "admins manage live chat messages" on public.live_chat_messages;
+create policy "admins manage live chat messages"
+  on public.live_chat_messages for all
+  to authenticated
+  using (exists (select 1 from public.admins a where a.user_id = auth.uid()))
+  with check (exists (select 1 from public.admins a where a.user_id = auth.uid()));
+
+create or replace function public.start_live_chat(
+  p_session_token text,
+  p_name text,
+  p_email text,
+  p_first_message text,
+  p_page_url text default null
+)
+returns table (
+  session_id uuid,
+  queue_position integer,
+  status text
+)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_id uuid;
+  v_status text;
+  v_created timestamptz;
+  v_pos integer;
+begin
+  if char_length(coalesce(p_session_token, '')) < 16 then
+    raise exception 'Invalid chat session token';
+  end if;
+
+  select s.id, s.status, s.created_at
+    into v_id, v_status, v_created
+  from public.live_chat_sessions s
+  where s.session_token = p_session_token
+  limit 1;
+
+  if v_id is null then
+    insert into public.live_chat_sessions (session_token, visitor_name, visitor_email, status, page_url)
+    values (
+      left(p_session_token, 128),
+      left(coalesce(nullif(trim(p_name), ''), 'Visitor'), 120),
+      left(coalesce(nullif(trim(p_email), ''), 'unknown@example.com'), 200),
+      'waiting',
+      left(coalesce(p_page_url, ''), 500)
+    )
+    returning id, live_chat_sessions.status, created_at into v_id, v_status, v_created;
+  else
+    update public.live_chat_sessions
+      set status = case when live_chat_sessions.status = 'closed' then 'waiting' else live_chat_sessions.status end,
+          updated_at = now()
+      where id = v_id
+      returning live_chat_sessions.status into v_status;
+  end if;
+
+  if char_length(trim(coalesce(p_first_message, ''))) > 0 then
+    insert into public.live_chat_messages (session_id, sender, sender_name, body)
+    values (
+      v_id,
+      'visitor',
+      left(coalesce(nullif(trim(p_name), ''), 'Visitor'), 80),
+      left(trim(p_first_message), 1000)
+    );
+  end if;
+
+  select greatest(1, count(*)::integer)
+    into v_pos
+  from public.live_chat_sessions s
+  where s.status = 'waiting'
+    and s.created_at <= v_created;
+
+  return query select v_id, v_pos, v_status;
+end;
+$$;
+grant execute on function public.start_live_chat(text, text, text, text, text) to anon, authenticated;
+
+create or replace function public.send_live_chat_message(
+  p_session_token text,
+  p_body text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_session public.live_chat_sessions%rowtype;
+begin
+  if char_length(trim(coalesce(p_body, ''))) = 0 then
+    return false;
+  end if;
+
+  select * into v_session
+  from public.live_chat_sessions
+  where session_token = p_session_token
+  limit 1;
+
+  if v_session.id is null then
+    return false;
+  end if;
+
+  insert into public.live_chat_messages (session_id, sender, sender_name, body)
+  values (v_session.id, 'visitor', left(v_session.visitor_name, 80), left(trim(p_body), 1000));
+
+  update public.live_chat_sessions
+    set status = case when status = 'closed' then 'waiting' else status end,
+        updated_at = now()
+    where id = v_session.id;
+
+  return true;
+end;
+$$;
+grant execute on function public.send_live_chat_message(text, text) to anon, authenticated;
+
+create or replace function public.get_live_chat_messages(p_session_token text)
+returns table (
+  id uuid,
+  sender text,
+  sender_name text,
+  body text,
+  created_at timestamptz,
+  session_status text,
+  queue_position integer
+)
+language plpgsql
+security definer
+stable
+set search_path = public
+as $$
+declare
+  v_session public.live_chat_sessions%rowtype;
+  v_pos integer := 0;
+begin
+  select * into v_session
+  from public.live_chat_sessions
+  where session_token = p_session_token
+  limit 1;
+
+  if v_session.id is null then
+    return;
+  end if;
+
+  if v_session.status = 'waiting' then
+    select greatest(1, count(*)::integer) into v_pos
+    from public.live_chat_sessions s
+    where s.status = 'waiting' and s.created_at <= v_session.created_at;
+  end if;
+
+  return query
+  select sub.id, sub.sender, sub.sender_name, sub.body, sub.created_at, sub.session_status, sub.queue_position
+  from (
+    select
+      m.id,
+      m.sender,
+      m.sender_name,
+      m.body,
+      m.created_at,
+      v_session.status as session_status,
+      v_pos as queue_position
+    from public.live_chat_messages m
+    where m.session_id = v_session.id
+    order by m.created_at desc
+    limit 100
+  ) sub
+  order by sub.created_at asc;
+end;
+$$;
+grant execute on function public.get_live_chat_messages(text) to anon, authenticated;
+
+-- Optional non-breaking labels for CEO vs. Admin reply tags in the dashboard.
+-- Every user in public.admins (both CEO and Admin) has full live chat reply access.
+alter table public.admins
+  add column if not exists role text not null default 'admin';
+alter table public.admins
+  add column if not exists display_name text;
+
+-- Mark your first admin account as CEO (safe to re-run):
+update public.admins
+  set role = 'ceo', display_name = coalesce(nullif(display_name, ''), 'CEO')
+  where user_id = 'e13a3ebb-4a05-4f59-96a6-4497ee8ec20e';
+
+-- To grant another admin live chat & dashboard access later, run:
+-- insert into public.admins (user_id, role, display_name)
+-- values ('<supabase-auth-user-uuid>', 'admin', 'Support Team')
+-- on conflict (user_id) do nothing;
+
+
+
