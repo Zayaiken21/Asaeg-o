@@ -131,6 +131,7 @@
       }
     }));
     syncInstallButtons();
+    syncStickyInstallVisibility();
     syncNewsletterSection();
   }
 
@@ -284,6 +285,11 @@
     var sIcon = make('img', 'ig-sheet-icon');
     sIcon.src = '/apple-touch-icon.png';
     sIcon.alt = '';
+    sIcon.width = 22;
+    sIcon.height = 22;
+    sIcon.loading = 'eager';
+    sIcon.decoding = 'async';
+    sIcon.addEventListener('error', function () { sIcon.src = '/icon.svg'; }, { once: true });
     sheetTitle.append(sIcon, make('span', '', 'Asaeg-o Store'));
 
     var targetRow = make('div', 'ig-sheet-row is-target');
@@ -305,6 +311,11 @@
         var appImg = make('img');
         appImg.src = '/apple-touch-icon.png';
         appImg.alt = 'Asaeg-o Home Screen icon';
+        appImg.width = 40;
+        appImg.height = 40;
+        appImg.loading = 'eager';
+        appImg.decoding = 'async';
+        appImg.addEventListener('error', function () { appImg.src = '/icon.svg'; }, { once: true });
         tile.append(appImg, make('span', '', 'Asaeg-o'), make('span', 'ig-tap-ring icon-ring'));
         grid.appendChild(tile);
       } else {
@@ -492,7 +503,8 @@
     // iPhone / iPad animated short clip (or Android manual fallback if native prompt unavailable)
     var targetPlatform = isIOS() ? 'ios' : (isAndroid() ? 'android' : 'ios');
     var dlg = ensureInstallGuide(targetPlatform);
-    dlg.showModal();
+    if (!dlg.open) dlg.showModal();
+    dlg.scrollTop = 0;
     startClipLoop();
   }
 
@@ -821,6 +833,35 @@
     }, 1800);
   }
 
+  function bindInstallButtonsNow() {
+    var headerBtn = $('installAppBtn');
+    if (headerBtn && !headerBtn.dataset.bound) {
+      headerBtn.dataset.bound = '1';
+      headerBtn.addEventListener('click', triggerInstall);
+    }
+    var footerBtn = $('footerInstallBtn');
+    if (footerBtn && !footerBtn.dataset.bound) {
+      footerBtn.dataset.bound = '1';
+      footerBtn.addEventListener('click', triggerInstall);
+    }
+    var stickyBtn = $('stickyInstallBtn');
+    if (stickyBtn && !stickyBtn.dataset.bound) {
+      stickyBtn.dataset.bound = '1';
+      stickyBtn.addEventListener('click', triggerInstall);
+    }
+    syncInstallButtons();
+    syncNewsletterSection();
+  }
+
+  function syncStickyInstallVisibility() {
+    var stickyBtn = $('stickyInstallBtn');
+    if (!stickyBtn) return;
+    stickyBtn.hidden = isRunningInHomeScreenApp() || isHomeScreenRewardUsed() || !cfg.homeScreenEnabled;
+    if (!stickyBtn.hidden) {
+      stickyBtn.textContent = 'Save ' + (Number(cfg.homeScreenPercent) || 5) + '%';
+    }
+  }
+
   function init(storeSettings, getClient) {
     getClientFn = getClient;
     var p = (storeSettings && storeSettings.promos && typeof storeSettings.promos === 'object')
@@ -837,24 +878,24 @@
       popupSeconds: Number(p.popupSeconds) >= 3 ? Number(p.popupSeconds) : 7
     };
 
-    var headerBtn = $('installAppBtn');
-    if (headerBtn && !headerBtn.dataset.bound) {
-      headerBtn.dataset.bound = '1';
-      headerBtn.addEventListener('click', triggerInstall);
-    }
-    var footerBtn = $('footerInstallBtn');
-    if (footerBtn && !footerBtn.dataset.bound) {
-      footerBtn.dataset.bound = '1';
-      footerBtn.addEventListener('click', triggerInstall);
-    }
-
-    syncInstallButtons();
-    syncNewsletterSection();
+    bindInstallButtonsNow();
+    syncStickyInstallVisibility();
     maybeOpenPopup();
   }
 
   registerServiceWorker();
   bindInstallEvents();
+
+  // Bind immediately on DOM ready so buttons & tutorial work even before Supabase responds
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () {
+      bindInstallButtonsNow();
+      syncStickyInstallVisibility();
+    });
+  } else {
+    bindInstallButtonsNow();
+    syncStickyInstallVisibility();
+  }
 
   window.AsaegPromos = {
     init: init,

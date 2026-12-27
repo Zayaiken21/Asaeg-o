@@ -96,6 +96,9 @@
       if (onFinalFail) onFinalFail();
     });
     img.src = cleanUrl;
+    if (img.complete && img.naturalWidth > 0) {
+      img.classList.remove('is-loading');
+    }
   }
 
   const money = (n) => new Intl.NumberFormat('en-US', {
@@ -626,8 +629,8 @@
     }
 
     const pmShipHint = $('pmShipHint');
+    const com = getCommerceConfig();
     if (pmShipHint) {
-      const com = getCommerceConfig();
       if (com.freeThreshold > 0) {
         if (finalPrice >= com.freeThreshold) {
           pmShipHint.hidden = false;
@@ -639,6 +642,17 @@
       } else {
         pmShipHint.hidden = true;
       }
+    }
+    const pmShipDetail = $('pmShipDetail');
+    if (pmShipDetail) {
+      const rateLines = com.rates.map((r) => {
+        const priceLabel = r.price === 0 ? 'Free' : money(r.price);
+        return r.label + ': ' + priceLabel + (r.eta ? ' (' + r.eta + ')' : '');
+      });
+      if (com.freeThreshold > 0) {
+        rateLines.push('Free standard shipping on orders over ' + money(com.freeThreshold) + '.');
+      }
+      pmShipDetail.textContent = rateLines.join(' · ');
     }
 
     const upsellBox = $('pmUpsell');
@@ -1684,6 +1698,7 @@
     setupSearchAndSort();
     setupRailArrows();
     setupLoadMore();
+    setupMobileShopBar();
 
     // Instant paint from recent local cache (eliminates blank loading wait on repeat visits)
     const cached = readCachedStore();
@@ -1738,6 +1753,31 @@
     if (!sku) return;
     const match = state.products.find((p) => p.id.toLowerCase() === sku.toLowerCase());
     if (match) openProductDetail(match);
+  }
+
+  function setupMobileShopBar() {
+    const bar = $('mobileShopBar');
+    if (!bar) return;
+    let ticking = false;
+    const sync = () => {
+      ticking = false;
+      const isNarrow = window.matchMedia('(max-width: 640px)').matches;
+      const hasDialog = Boolean(document.querySelector('dialog[open]'));
+      const supportOpen = Boolean(document.querySelector('.support-panel:not([hidden])'));
+      const show = isNarrow && !hasDialog && !supportOpen && window.scrollY > 240;
+      bar.classList.toggle('is-visible', show);
+    };
+    const onScroll = () => {
+      if (!ticking) {
+        ticking = true;
+        requestAnimationFrame(sync);
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    const observer = new MutationObserver(sync);
+    observer.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['open', 'hidden'] });
+    sync();
   }
 
   init();
