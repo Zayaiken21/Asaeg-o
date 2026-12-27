@@ -5,7 +5,7 @@
  * - Strictly validates status 200, non-redirected, same-origin, and matching Content-Type
  * - Never returns undefined from event.respondWith()
  */
-const CACHE_NAME = 'asaeg-o-v20261227c';
+const CACHE_NAME = 'asaeg-o-v20261227e';
 const PRECACHE_URLS = [
   'manifest.webmanifest',
   'assets/icons/icon.svg',

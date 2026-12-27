@@ -1452,7 +1452,7 @@
       ['Do you earn a commission on eBay, Amazon, or Walmart links?',
         'Yes. When you click through to our partner marketplace listings and complete a qualifying purchase, Asaeg-o may earn a small referral commission at zero additional cost to you.'],
       ['What is your shipping and return policy?',
-        (s.shippingPolicy || 'Orders ship promptly with tracking. Marketplace purchases follow the shipping speeds and guarantees of eBay, Amazon, or Walmart.') + ' ' + (s.returnPolicy || 'Reach out via our Help widget or contact email for any order issue; partner purchases are also protected by each platform’s guarantee.')]
+        (s.shippingPolicy || 'Orders ship within 1–2 business days with tracking across Direct, eBay, Amazon, and Walmart.') + ' ' + (s.returnPolicy || 'We offer a unified 30-day return policy for a full refund across every store. Simply ship the item back in the condition received—we pay for the prepaid return shipping label back to us. Refunds are issued within 2–5 business days after receipt and inspection.')]
     ];
   }
 
@@ -1486,8 +1486,8 @@
       contact.appendChild(a);
     }
     const formatPhone = (raw) => {
-      const digits = raw.replace(/\D/g, '');
-      if (digits.length === 10) return '(' + digits.slice(0, 3) + ') ' + digits.slice(3, 6) + '-' + digits.slice(6);
+      const digits = String(raw || '').replace(/\D/g, '');
+      if (digits.length === 10) return '+1 (' + digits.slice(0, 3) + ') ' + digits.slice(3, 6) + '-' + digits.slice(6);
       if (digits.length === 11 && digits[0] === '1') {
         return '+1 (' + digits.slice(1, 4) + ') ' + digits.slice(4, 7) + '-' + digits.slice(7);
       }
@@ -1495,8 +1495,10 @@
     };
     const phone = s.support && s.support.phone ? String(s.support.phone).trim() : '';
     if (phone) {
+      const digits = phone.replace(/\D/g, '');
+      const telTarget = digits.length === 10 ? '+1' + digits : (digits.length === 11 && digits[0] === '1' ? '+' + digits : phone.replace(/[^\d+]/g, ''));
       const a = make('a', 'mono-num', formatPhone(phone));
-      a.href = 'tel:' + phone.replace(/[^\d+]/g, '');
+      a.href = 'tel:' + telTarget;
       contact.appendChild(a);
     }
 

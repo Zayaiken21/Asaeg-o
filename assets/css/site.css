@@ -1119,6 +1119,67 @@ details p {
   max-width: 68ch;
 }
 
+/* Store Policies Block */
+.policies-block {
+  margin-top: 52px;
+  padding-top: 40px;
+  border-top: 1px solid var(--line);
+}
+.policies-head {
+  margin-bottom: 22px;
+}
+.policy-list {
+  display: grid;
+  border-top: 1px solid var(--line);
+}
+.policy-item {
+  border-bottom: 1px solid var(--line);
+}
+.policy-item summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 16px 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-family: var(--font-display);
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--obsidian);
+}
+.policy-item summary::-webkit-details-marker { display: none; }
+.policy-item summary::after {
+  content: '+';
+  font-family: var(--font-mono);
+  font-size: 19px;
+  font-weight: 500;
+  color: var(--slate-500);
+  flex-shrink: 0;
+}
+.policy-item[open] summary::after {
+  content: '−';
+  color: var(--accent);
+}
+.policy-body {
+  padding: 0 2px 18px;
+  max-width: 72ch;
+  color: var(--slate-600);
+  font-size: 14.5px;
+  line-height: 1.62;
+  display: grid;
+  gap: 10px;
+}
+.policy-body ul {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+}
+.policy-body strong {
+  color: var(--navy);
+}
+
 /* 15 Footer with Trust & Payment Badges */
 .site-footer {
   background: var(--obsidian);

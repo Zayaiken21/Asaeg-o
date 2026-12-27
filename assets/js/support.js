@@ -68,15 +68,22 @@
     return link;
   }
 
-  // Shows a US number as (555) 123-4567, or +1 (555) 123-4567 with the country code.
-  // Other formats are shown exactly as entered.
+  // Shows US numbers consistently in professional format: +1 (347) 231-7221.
+  // Other international formats are shown cleanly as entered.
   function formatPhone(raw) {
-    const digits = raw.replace(/\D/g, '');
-    if (digits.length === 10) return '(' + digits.slice(0, 3) + ') ' + digits.slice(3, 6) + '-' + digits.slice(6);
+    const digits = String(raw || '').replace(/\D/g, '');
+    if (digits.length === 10) return '+1 (' + digits.slice(0, 3) + ') ' + digits.slice(3, 6) + '-' + digits.slice(6);
     if (digits.length === 11 && digits[0] === '1') {
       return '+1 (' + digits.slice(1, 4) + ') ' + digits.slice(4, 7) + '-' + digits.slice(7);
     }
     return raw;
+  }
+
+  function phoneHref(raw) {
+    const digits = String(raw || '').replace(/\D/g, '');
+    if (digits.length === 10) return 'tel:+1' + digits;
+    if (digits.length === 11 && digits[0] === '1') return 'tel:+' + digits;
+    return 'tel:' + String(raw || '').replace(/[^\d+]/g, '');
   }
 
   function buildChannels(s) {
@@ -86,7 +93,7 @@
       list.appendChild(channelLink('Email', s.email, 'mailto:' + s.email));
     }
     if (s.phone) {
-      list.appendChild(channelLink('Call', formatPhone(s.phone), 'tel:' + s.phone.replace(/[^\d+]/g, '')));
+      list.appendChild(channelLink('Call', formatPhone(s.phone), phoneHref(s.phone)));
     }
     if (s.whatsapp) {
       const digits = s.whatsapp.replace(/\D/g, '');
