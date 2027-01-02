@@ -1,18 +1,18 @@
 # Asaeg-o Store
 
-> Verified new and pre-owned goods with real unedited photos, transparent condition grading, and side-by-side price comparison across Direct checkout, eBay, Amazon, and Walmart.
+> Verified new and pre-owned goods with real unedited photos, transparent condition grading, unified 30-day free returns (we pay for the return label), and side-by-side price comparison across Direct checkout, eBay, Amazon, and Walmart.
 
 ## Key Facts
-- Storefront: Asaeg-o Store
+- Storefront: Asaeg-o Store (https://zayaiken21.github.io/Asaeg-o/)
+- Return policy: 30-day free returns across Direct, eBay, Amazon, and Walmart—buyers ship items back and Asaeg-o pays for the prepaid return shipping label.
 - Checkout options: Guest-first direct checkout via encrypted Stripe or PayPal, plus official partner store listings on eBay, Amazon, and Walmart.
 - Photography policy: All product photos are shown uncropped inside neutral studio matte frames with zero color filters so buyers see true item condition.
-- Condition grades: New, Open Box / Like New, Good, and Fair / As Pictured.
+- Condition grades: Grade A (New), Grade A− (Open Box / Like New), Grade B (Good), and Grade C (Fair / As Pictured).
 - Transparency: When shoppers purchase through linked partner listings on eBay, Amazon, or Walmart, Asaeg-o may earn a referral commission at zero additional cost to the buyer.
-- Deep linking: Individual items open directly via `/?item=<SKU>`, and catalog searches work via `/?q=<query>#shop`.
+- Deep linking: Individual items open directly via `/?item=<SKU>` (or `/item/<SKU>` on custom domain), and catalog searches work via `/?q=<query>#shop`.
 
-## Main Sections
-- Catalog & live stock: `/#shop`
-- Official partner stores (eBay, Amazon, Walmart): `/#marketplaces`
-- How ordering works: `/#how`
-- Condition grading guide: `/#conditions`
-- Frequently asked questions & policies: `/#faq`
+## Main Pages
+- Home & Live Catalog: `https://zayaiken21.github.io/Asaeg-o/`
+- FAQ & Help Center: `https://zayaiken21.github.io/Asaeg-o/faq/`
+- Unified Store Policies: `https://zayaiken21.github.io/Asaeg-o/policies/`
+- Track Your Order: `https://zayaiken21.github.io/Asaeg-o/track-order/`

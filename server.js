@@ -182,8 +182,9 @@ function sendIndexHtml(req, res, seoItem) {
   const origin = resolveOrigin(req);
 
   let html = baseHtml
-    .replace('id="canonicalLink" href="/"', `id="canonicalLink" href="${escapeHtml(origin ? origin + '/' : '/')}"`)
-    .replace('id="ogUrl" content="/"', `id="ogUrl" content="${escapeHtml(origin ? origin + '/' : '/')}"`)
+    .replace(/id="canonicalLink" href="[^"]*"/, `id="canonicalLink" href="${escapeHtml(origin ? origin + '/' : '/')}"`)
+    .replace(/id="ogUrl" content="[^"]*"/, `id="ogUrl" content="${escapeHtml(origin ? origin + '/' : '/')}"`)
+    .replaceAll('content="https://zayaiken21.github.io/Asaeg-o/assets/images/', `content="${escapeHtml(origin)}/assets/images/`)
     .replaceAll('content="assets/images/', `content="${escapeHtml(origin)}/assets/images/`)
     .replaceAll('content="/assets/images/', `content="${escapeHtml(origin)}/assets/images/`);
 
@@ -308,6 +309,34 @@ app.get('/item/:sku', async (req, res) => {
   return sendIndexHtml(req, res, match);
 });
 
+// Clean SEO pages served directly with HTTP 200 (zero .html in URLs)
+const CLEAN_PAGES = new Map([
+  ['/faq', 'faq/index.html'],
+  ['/faq/', 'faq/index.html'],
+  ['/policies', 'policies/index.html'],
+  ['/policies/', 'policies/index.html'],
+  ['/track-order', 'track-order/index.html'],
+  ['/track-order/', 'track-order/index.html']
+]);
+
+// Permanent redirects from legacy .html / alias URLs to clean SEO URLs
+const LEGACY_REDIRECTS = new Map([
+  ['/faq.html', '/faq/'],
+  ['/help', '/faq/'],
+  ['/support', '/faq/'],
+  ['/policies.html', '/policies/'],
+  ['/policy', '/policies/'],
+  ['/returns', '/policies/#policy-returns'],
+  ['/return-policy', '/policies/#policy-returns'],
+  ['/shipping', '/policies/#policy-shipping'],
+  ['/privacy', '/policies/#policy-privacy'],
+  ['/terms', '/policies/#policy-terms'],
+  ['/track', '/track-order/'],
+  ['/tracking', '/track-order/'],
+  ['/track-order.html', '/track-order/'],
+  ['/orders', '/track-order/']
+]);
+
 // Explicit public files
 const PUBLIC_FILES = new Map([
   ['/dashboard', 'dashboard.html'],
@@ -318,25 +347,27 @@ const PUBLIC_FILES = new Map([
 ]);
 
 app.get('/robots.txt', (req, res) => {
-  const origin = resolveOrigin(req);
-  const sitemapLine = origin ? `Sitemap: ${origin}/sitemap.xml` : 'Sitemap: /sitemap.xml';
+  const origin = resolveOrigin(req) || 'https://zayaiken21.github.io/Asaeg-o';
   res.setHeader('Cache-Control', 'public, max-age=3600');
   res.type('text/plain').send(
     [
       'User-agent: *',
       'Allow: /',
+      'Allow: /faq/',
+      'Allow: /policies/',
+      'Allow: /track-order/',
       'Allow: /item/',
       'Allow: /assets/images/',
       'Disallow: /admin.html',
       'Disallow: /dashboard.html',
-      sitemapLine,
+      `Sitemap: ${origin}/sitemap.xml`,
       ''
     ].join('\n')
   );
 });
 
 app.get('/sitemap.xml', async (req, res) => {
-  const origin = resolveOrigin(req) || 'https://zayaiken21.github.io/asaeg-o';
+  const origin = resolveOrigin(req) || 'https://zayaiken21.github.io/Asaeg-o';
   const lastmod = new Date().toISOString().slice(0, 10);
   const items = await getCachedCatalog();
   const itemEntries = items.slice(0, 5000).map((p) => {
@@ -369,6 +400,9 @@ app.get('/sitemap.xml', async (req, res) => {
     `      <image:title>Asaeg-o Store Condition Inspection &amp; Grading</image:title>\n` +
     `    </image:image>\n` +
     `  </url>\n` +
+    `  <url>\n    <loc>${escapeXml(origin)}/faq/</loc>\n    <lastmod>${escapeXml(lastmod)}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.9</priority>\n  </url>\n` +
+    `  <url>\n    <loc>${escapeXml(origin)}/policies/</loc>\n    <lastmod>${escapeXml(lastmod)}</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>0.8</priority>\n  </url>\n` +
+    `  <url>\n    <loc>${escapeXml(origin)}/track-order/</loc>\n    <lastmod>${escapeXml(lastmod)}</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>0.8</priority>\n  </url>\n` +
     (itemEntries ? itemEntries + '\n' : '') +
     `</urlset>\n`
   );
@@ -378,11 +412,35 @@ app.get('*', (req, res) => {
   if (req.path === '/' || req.path === '/index.html') {
     return sendIndexHtml(req, res, null);
   }
-  const file = PUBLIC_FILES.get(req.path);
+  const lowerPath = req.path.toLowerCase();
+  const redirectTarget = LEGACY_REDIRECTS.get(lowerPath);
+  if (redirectTarget) {
+    return res.redirect(301, redirectTarget);
+  }
+  const cleanFile = CLEAN_PAGES.get(lowerPath);
+  if (cleanFile) {
+    if (!req.path.endsWith('/')) {
+      return res.redirect(301, req.path + '/' + (req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : ''));
+    }
+    const origin = resolveOrigin(req);
+    const full = path.join(ROOT, cleanFile);
+    if (origin && fs.existsSync(full)) {
+      const pageUrl = `${origin}${req.path}`;
+      const raw = fs.readFileSync(full, 'utf8')
+        .replace(/id="canonicalLink" href="[^"]*"/, `id="canonicalLink" href="${escapeHtml(pageUrl)}"`)
+        .replace(/id="ogUrl" content="[^"]*"/, `id="ogUrl" content="${escapeHtml(pageUrl)}"`)
+        .replaceAll('https://zayaiken21.github.io/Asaeg-o/assets/images/', `${origin}/assets/images/`);
+      res.setHeader('Cache-Control', 'public, max-age=120, stale-while-revalidate=600');
+      return res.type('html').send(raw);
+    }
+    return res.sendFile(full);
+  }
+  const file = PUBLIC_FILES.get(lowerPath);
   if (file) {
     return res.sendFile(path.join(ROOT, file));
   }
-  return sendIndexHtml(req, res, null);
+  // True HTTP 404 with branded recovery page (prevents soft-404 SEO penalties)
+  return res.status(404).sendFile(path.join(ROOT, '404.html'));
 });
 
 app.listen(PORT, HOST, () => {

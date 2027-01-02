@@ -7,6 +7,7 @@
 
   const CONFIG = window.ASAEG_CONFIG || {};
   let clientPromise = null;
+  const ROOT_PREFIX = /\/(faq|policies|track-order)(\/|$)/i.test(location.pathname) ? '../' : '';
 
   function $(id) { return document.getElementById(id); }
 
@@ -104,7 +105,11 @@
       if (document.getElementById(id)) return;
       if (['shop', 'marketplaces', 'how', 'conditions', 'policies', 'policy-returns', 'policy-shipping', 'policy-damaged', 'policy-cancel', 'policy-condition', 'policy-privacy', 'policy-terms', 'featured', 'newsletter'].includes(id)) {
         e.preventDefault();
-        location.href = 'index.html' + href;
+        if (id.indexOf('policy-') === 0 || id === 'policies') {
+          location.href = ROOT_PREFIX + 'policies/#' + id;
+        } else {
+          location.href = ROOT_PREFIX + href;
+        }
       }
     });
   }
@@ -123,16 +128,16 @@
       const li = document.createElement('li');
       const a = document.createElement('a');
       a.className = 'faq-deal-card';
-      a.href = 'index.html?item=' + encodeURIComponent(p.id);
+      a.href = ROOT_PREFIX + '?item=' + encodeURIComponent(p.id);
 
       const media = document.createElement('div');
       media.className = 'faq-deal-media';
       const img = document.createElement('img');
-      img.src = p.image || 'assets/icons/icon.svg';
+      img.src = p.image || (ROOT_PREFIX + 'assets/icons/icon.svg');
       img.alt = p.title || 'Item photo';
       img.loading = 'lazy';
       img.decoding = 'async';
-      img.onerror = () => { img.onerror = null; img.src = 'assets/icons/icon.svg'; };
+      img.onerror = () => { img.onerror = null; img.src = ROOT_PREFIX + 'assets/icons/icon.svg'; };
       media.appendChild(img);
 
       const body = document.createElement('div');
@@ -202,9 +207,50 @@
       window.AsaegSupport.init(store.support || { enabled: true }, getClient, () => ({
         products,
         openProduct: (sku) => {
-          location.href = 'index.html?item=' + encodeURIComponent(sku);
+          location.href = ROOT_PREFIX + '?item=' + encodeURIComponent(sku);
         }
       }));
+    }
+
+    const inlineForm = $('inlineTrackForm');
+    if (inlineForm) {
+      const inp = $('inlineTrackOrderId');
+      const btn = $('inlineTrackBtn');
+      const out = $('inlineTrackResult');
+      const runLookup = async () => {
+        if (!out || !inp || !window.AsaegSupport || !window.AsaegSupport.lookupOrder) return;
+        const orderId = (inp.value || '').trim().toUpperCase();
+        if (btn) { btn.disabled = true; btn.textContent = '...'; }
+        out.replaceChildren();
+        const lead = document.createElement('p');
+        lead.className = 'track-lead';
+        lead.style.color = '#E2E8F0';
+        lead.textContent = 'Checking order status...';
+        out.appendChild(lead);
+        const res = await window.AsaegSupport.lookupOrder(orderId);
+        if (btn) { btn.disabled = false; btn.textContent = 'Track'; }
+        out.replaceChildren();
+        if (res.ok && window.AsaegSupport.renderTrackCard) {
+          out.appendChild(window.AsaegSupport.renderTrackCard(res.order));
+        } else {
+          const err = document.createElement('p');
+          err.className = 'track-err';
+          err.style.background = 'rgba(254, 242, 242, 0.96)';
+          err.style.padding = '10px 12px';
+          err.style.borderRadius = '8px';
+          err.textContent = res.error || 'Could not find that order number.';
+          out.appendChild(err);
+        }
+      };
+      inlineForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        runLookup();
+      });
+      const qsOrder = new URLSearchParams(location.search).get('order');
+      if (qsOrder && inp) {
+        inp.value = qsOrder.trim().toUpperCase();
+        runLookup();
+      }
     }
   }
 

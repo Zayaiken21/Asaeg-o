@@ -1,6 +1,9 @@
 User-agent: *
 Allow: /
+Allow: /faq/
+Allow: /policies/
+Allow: /track-order/
 Allow: /assets/images/
 Disallow: /admin.html
 Disallow: /dashboard.html
-Sitemap: /sitemap.xml
+Sitemap: https://zayaiken21.github.io/Asaeg-o/sitemap.xml

@@ -12,6 +12,7 @@
   'use strict';
 
   const SESSION_KEY = 'asaeg_chat_session_v1';
+  const ROOT_PREFIX = /\/(faq|policies|track-order)(\/|$)/i.test(location.pathname) ? '../' : '';
   const $ = (id) => document.getElementById(id);
 
   function make(tag, className, text) {
@@ -851,9 +852,10 @@
     appendBotMessage({
       text: 'I searched our storefront, policies, FAQs, and live catalog for “' + text + '”. Here are the best places to check—or tap Speak to an agent and our team will jump right in:',
       resources: [
-        { label: 'Shop & Search Catalog', href: '#shop' },
-        { label: 'Store Policies', href: '#policies' },
-        { label: 'FAQ & Help', href: 'faq.html' },
+        { label: 'Shop & Search Catalog', href: ROOT_PREFIX + '#shop' },
+        { label: 'Store Policies', href: ROOT_PREFIX + 'policies/' },
+        { label: 'Track Order', href: ROOT_PREFIX + 'track-order/' },
+        { label: 'FAQ & Help', href: ROOT_PREFIX + 'faq/' },
         { label: 'Search Web', href: 'https://www.google.com/search?q=' + encodeURIComponent(text), ext: true }
       ]
     });
@@ -1075,6 +1077,8 @@
 
   window.AsaegSupport = {
     init,
+    lookupOrder,
+    renderTrackCard,
     openTrack: (orderId) => {
       if (panel && fab && panel.hidden) setOpen(true);
       switchTab('track');

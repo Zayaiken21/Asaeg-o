@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Redirecting… | Asaeg-o Store</title>
+  <meta name="robots" content="noindex, follow">
+  <meta name="theme-color" content="#0B1220">
+  <script>
+    (function () {
+      var host = location.hostname || '';
+      var path = location.pathname || '/';
+      var lower = path.toLowerCase();
+      var search = location.search || '';
+      var hash = location.hash || '';
+
+      var isGh = /\.github\.io$/i.test(host);
+      var base = isGh ? '/Asaeg-o/' : '/';
+      var rel = lower;
+
+      if (isGh && lower.indexOf('/asaeg-o/') === 0) {
+        rel = '/' + lower.slice('/asaeg-o/'.length);
+      } else if (isGh && lower === '/asaeg-o') {
+        location.replace('/Asaeg-o/' + search + hash);
+        return;
+      }
+
+      var clean = rel.replace(/\/+$/, '') || '/';
+
+      // Clean route & legacy slug mapping (zero dead 404 walls)
+      var itemMatch = rel.match(/^\/(?:item|product|p|deal|sku)\/([^/?#]+)/i);
+      if (itemMatch && itemMatch[1]) {
+        var origSeg = path.match(/\/(?:item|product|p|deal|sku)\/([^/?#]+)/i);
+        var sku = origSeg && origSeg[1] ? origSeg[1] : itemMatch[1];
+        location.replace(base + '?item=' + encodeURIComponent(decodeURIComponent(sku)));
+        return;
+      }
+
+      var routes = {
+        '/index.html': '',
+        '/home': '',
+        '/store': '',
+        '/shop': '#shop',
+        '/deals': '#shop',
+        '/catalog': '#shop',
+        '/items': '#shop',
+        '/marketplaces': '#marketplaces',
+        '/partners': '#marketplaces',
+        '/ebay': '#marketplaces',
+        '/amazon': '#marketplaces',
+        '/walmart': '#marketplaces',
+        '/how': '#how',
+        '/how-it-works': '#how',
+        '/conditions': '#conditions',
+        '/grading': '#conditions',
+        '/faq': 'faq/',
+        '/faqs': 'faq/',
+        '/faq.html': 'faq/',
+        '/help': 'faq/',
+        '/support': 'faq/',
+        '/contact': 'faq/#faqMain',
+        '/questions': 'faq/',
+        '/policies': 'policies/',
+        '/policy': 'policies/',
+        '/policies.html': 'policies/',
+        '/returns': 'policies/#policy-returns',
+        '/return': 'policies/#policy-returns',
+        '/return-policy': 'policies/#policy-returns',
+        '/refund': 'policies/#policy-returns',
+        '/refunds': 'policies/#policy-returns',
+        '/shipping': 'policies/#policy-shipping',
+        '/shipping-policy': 'policies/#policy-shipping',
+        '/damaged': 'policies/#policy-damaged',
+        '/cancel': 'policies/#policy-cancel',
+        '/cancellation': 'policies/#policy-cancel',
+        '/cancellations': 'policies/#policy-cancel',
+        '/privacy': 'policies/#policy-privacy',
+        '/privacy-policy': 'policies/#policy-privacy',
+        '/terms': 'policies/#policy-terms',
+        '/disclosure': 'policies/#policy-terms',
+        '/track': 'track-order/',
+        '/tracking': 'track-order/',
+        '/track-order': 'track-order/',
+        '/track-order.html': 'track-order/',
+        '/order': 'track-order/',
+        '/orders': 'track-order/',
+        '/order-status': 'track-order/',
+        '/admin': 'dashboard.html',
+        '/admin.html': 'dashboard.html',
+        '/dashboard': 'dashboard.html'
+      };
+
+      if (Object.prototype.hasOwnProperty.call(routes, clean)) {
+        location.replace(base + routes[clean] + (routes[clean].indexOf('#') === -1 ? search + hash : ''));
+        return;
+      }
+
+      // Case-insensitive recovery for /Asaeg-o/FAQ/ etc.
+      window.__ASAEG_BASE = base;
+    })();
+  </script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+      background: #0B1220;
+      color: #F8FAFC;
+    }
+    .card {
+      width: 100%;
+      max-width: 480px;
+      background: #FFFFFF;
+      color: #0F172A;
+      border-radius: 16px;
+      padding: 32px 28px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+      text-align: center;
+    }
+    .kicker {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #1D4ED8;
+      margin: 0 0 8px;
+    }
+    h1 {
+      font-size: 26px;
+      line-height: 1.15;
+      margin: 0 0 10px;
+      letter-spacing: -0.02em;
+    }
+    p {
+      font-size: 14.5px;
+      line-height: 1.55;
+      color: #475569;
+      margin: 0 0 22px;
+    }
+    .links {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    a {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+      border: 1px solid #CBD5E1;
+      color: #0F172A;
+      background: #F8FAFC;
+    }
+    a.primary {
+      grid-column: 1 / -1;
+      background: #1D4ED8;
+      border-color: #1D4ED8;
+      color: #FFFFFF;
+    }
+    a:hover { border-color: #1D4ED8; }
+    a.primary:hover { background: #1E40AF; }
+    @media (max-width: 420px) { .links { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <p class="kicker">Asaeg-o Store</p>
+    <h1>Let’s get you to the right page</h1>
+    <p>That link may have moved or been mistyped. Jump right back to live deals, order tracking, FAQs, or store policies below.</p>
+    <div class="links" id="recoveryLinks">
+      <a class="primary" data-to="" href="./">Shop live deals</a>
+      <a data-to="track-order/" href="track-order/">Track an order</a>
+      <a data-to="faq/" href="faq/">FAQ &amp; Help</a>
+      <a data-to="policies/" href="policies/">Store policies</a>
+      <a data-to="#marketplaces" href="./#marketplaces">Partner stores</a>
+    </div>
+  </main>
+  <script>
+    (function () {
+      var base = window.__ASAEG_BASE || (/\.github\.io$/i.test(location.hostname) ? '/Asaeg-o/' : '/');
+      document.querySelectorAll('#recoveryLinks a[data-to]').forEach(function (a) {
+        a.href = base + a.getAttribute('data-to');
+      });
+    })();
+  </script>
+</body>
+</html>

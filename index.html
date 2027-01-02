@@ -4,7 +4,7 @@
   <script>
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
     if (location.hash === '#faq') {
-      location.replace('faq.html');
+      location.replace('faq/');
     } else if (location.hash && !['#shop', '#marketplaces', '#how', '#conditions', '#policies'].includes(location.hash)) {
       history.replaceState(null, '', location.pathname + location.search);
     }
@@ -24,7 +24,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/icons/icon.svg">
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/pwa-192x192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
-  <link rel="canonical" id="canonicalLink" href="/">
+  <link rel="canonical" id="canonicalLink" href="https://zayaiken21.github.io/Asaeg-o/">
 
   <!-- OpenGraph Social Card -->
   <meta property="og:type" content="website">
@@ -32,17 +32,17 @@
   <meta property="og:site_name" content="Asaeg-o Store">
   <meta property="og:title" content="Asaeg-o Store – Verified Deals: Direct, eBay, Amazon &amp; Walmart">
   <meta property="og:description" content="Real unedited photos, transparent condition grading, and side-by-side price checks across Direct, eBay, Amazon, and Walmart. Guest checkout enabled.">
-  <meta property="og:image" content="assets/images/og_share_banner_1798313153166.jpg">
+  <meta property="og:image" content="https://zayaiken21.github.io/Asaeg-o/assets/images/og_share_banner_1798313153166.jpg">
   <meta property="og:image:width" content="1408">
   <meta property="og:image:height" content="768">
   <meta property="og:image:alt" content="Curated authenticated electronics, accessories, and gift packaging from Asaeg-o Store">
-  <meta property="og:url" id="ogUrl" content="/">
+  <meta property="og:url" id="ogUrl" content="https://zayaiken21.github.io/Asaeg-o/">
 
   <!-- Twitter / X Large Summary Card -->
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Asaeg-o Store – Verified Deals: Direct, eBay, Amazon &amp; Walmart">
   <meta name="twitter:description" content="Shop inspected new and pre-owned deals with unedited condition photos. Compare Direct vs eBay, Amazon &amp; Walmart before you buy.">
-  <meta name="twitter:image" content="assets/images/og_share_banner_1798313153166.jpg">
+  <meta name="twitter:image" content="https://zayaiken21.github.io/Asaeg-o/assets/images/og_share_banner_1798313153166.jpg">
 
   <!-- Fonts: Plus Jakarta Sans (Display), DM Sans (Body), IBM Plex Mono (Prices/SKUs) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -63,9 +63,9 @@
   }
   </script>
 
-  <link rel="stylesheet" href="assets/css/site.css?v=20261227j" onerror="if(!this.dataset.r){this.dataset.r='1';this.href='assets/css/site.css?v=20261227j&r='+Date.now();}">
+  <link rel="stylesheet" href="assets/css/site.css?v=20270101a" onerror="if(!this.dataset.r){this.dataset.r='1';this.href='assets/css/site.css?v=20270101a&r='+Date.now();}">
   <script src="assets/js/config.js?v=20261226a" defer></script>
-  <script src="assets/js/support.js?v=20261227j" defer></script>
+  <script src="assets/js/support.js?v=20270101a" defer></script>
   <script src="assets/js/analytics.js?v=20261227i" defer></script>
   <script src="assets/js/admin-bar.js?v=20261227g" defer></script>
   <script src="assets/js/promos.js?v=20261227i" defer></script>
@@ -161,7 +161,7 @@
         <a class="hide-xs" href="#shop">Shop</a>
         <a class="hide-sm" href="#marketplaces">Marketplaces</a>
         <a class="hide-sm" href="#how">How it works</a>
-        <a class="hide-sm" href="faq.html">FAQ</a>
+        <a class="hide-sm" href="faq/">FAQ</a>
       </nav>
 
       <div class="header-actions">
@@ -471,7 +471,7 @@
             <p class="faq-callout-sub">Read our full FAQ for shipping speeds, tracking updates, unified 30-day free returns (we pay the label back), condition grades, and marketplace comparisons.</p>
           </div>
           <div class="faq-callout-actions">
-            <a class="btn btn-primary" href="faq.html">View full FAQ</a>
+            <a class="btn btn-primary" href="faq/">View full FAQ</a>
             <button class="btn btn-secondary" type="button" data-open-support="track">Track an order</button>
             <button class="btn btn-secondary" type="button" data-open-support="chat">Live chat</button>
           </div>
@@ -608,10 +608,11 @@
             <h4>Help &amp; policies</h4>
             <a href="#how">How ordering works</a>
             <a href="#conditions">Condition guide</a>
-            <a href="#policy-returns">30-day free returns</a>
-            <a href="#policy-shipping">Shipping policy</a>
-            <a href="#policy-privacy">Privacy &amp; terms</a>
-            <a href="faq.html">FAQ &amp; Help Center</a>
+            <a href="track-order/">Track an order</a>
+            <a href="policies/#policy-returns">30-day free returns</a>
+            <a href="policies/#policy-shipping">Shipping policy</a>
+            <a href="policies/">All store policies</a>
+            <a href="faq/">FAQ &amp; Help Center</a>
           </div>
         </nav>
       </div>
